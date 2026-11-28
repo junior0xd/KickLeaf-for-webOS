@@ -1,0 +1,18 @@
+{
+  "evidence": 2,
+  "date": "2026-11-28",
+  "source": "4124b683811f9ce54fd16428d32b18b0528c78fa",
+  "runtime": "v22.22.3",
+  "network": "Linux network namespace, loopback only",
+  "commands": [
+    "node scripts/validate.cjs",
+    "node --test tests/*.test.js tests/chat/*.cjs"
+  ],
+  "validation": "Projeto válido: com.kickleaf.client 0.3.2",
+  "exit_status": 0,
+  "tests": 199,
+  "passed": 199,
+  "failed": 0,
+  "cancelled": 0,
+  "skipped": 0
+}

@@ -1,0 +1,39 @@
+{
+  "tag": "v0.3.2",
+  "tagObject": "589ee959c71eaef3a9484c958bd6308791eb578b",
+  "commit": "4124b683811f9ce54fd16428d32b18b0528c78fa",
+  "tree": "6811773d29c51a5ddd01e9f441de565ed5aa2d9d",
+  "archiveSha256": "5f57b08bcae86c68263f51529a585927fa12605acd55161366a143c67f6b565c",
+  "runtimes": {
+    "8.12.0": {
+      "sha256": "29a20479cd1e3a03396a4e74a1784ccdd1cf2f96928b56f6ffa4c8dae40c88f2",
+      "image": "node@sha256:55601b0cbea9435bd49ece19db93a7ff6969195dac155c41e7ecbab17a0d1d6b",
+      "index": "sha256:06c7033a274aab131b07e7b8da8d1f823ee752a6e1e2bd46c0b459921ab2c39a"
+    },
+    "12.21.0": {
+      "sha256": "eb89c02153cfa25e40170e5e9b0ab43ad55d456af8b72ad2a8c2a42b7a647432",
+      "image": "node@sha256:296fdda3e93c138bdd4f1fc69e65833a565d5c8f7e96099ec4714330774e40df",
+      "index": "sha256:ad1c01aeb58e1fbfb5439eb2b954ab0fcdccd81202f90e6484915222a07d2528"
+    },
+    "16.20.2": {
+      "sha256": "874463523f26ed528634580247f403d200ba17a31adf2de98a7b124c6eb33d87",
+      "image": "node@sha256:c94b82f9827cab6e421b350965a9ef11b25b13ffbd1030536203d541f55dcbe2",
+      "index": "sha256:f77a1aef2da8d83e45ec990f45df50f1a286c5fe8bbfb8c6e4246c6389705c0b"
+    }
+  },
+  "analysis": {
+    "acorn": {
+      "url": "https://registry.npmjs.org/acorn/-/acorn-8.15.0.tgz",
+      "integrity": "sha512-NZyJarBfL7nWwIq+FDL6Zp/yHEhePMNnnJ0y3qfieCrmNvYct8uvtiV41UvlSe6apAfk0fY1FbWx+NwfmpvtTg=="
+    },
+    "bcd": {
+      "url": "https://registry.npmjs.org/@mdn/browser-compat-data/-/browser-compat-data-7.2.0.tgz",
+      "integrity": "sha512-Ga7BwL1yClj6LVMTlzNL+3sxyDe7jefOJyBABwc0/4iWZ2BsLpNonDEI5NAvtowAACvwYq2Ge9Ty0LF9yGYLiw=="
+    }
+  },
+  "asset": {
+    "name": "com.kickleaf.client_0.3.2_all.ipk",
+    "url": "https://github.com/junior0xd/KickLeaf-webOS/releases/download/v0.3.2/com.kickleaf.client_0.3.2_all.ipk",
+    "sha256": "0212b6d75c7b67b74baeb8ea8166a22587d33abfd5860e6264aa192f3fec36fe"
+  }
+}

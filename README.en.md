@@ -62,6 +62,19 @@ If you already have KickTV Alpha installed, webOS installs KickLeaf (`com.kickle
 
 Select **Ao vivo** (Live) to enable the experimental stream listing. The app remembers your choice. [Terms and validation instructions](docs/DESCOBERTA.md)
 
+## Compatibility matrix
+
+Compatibility Lab results for v0.3.2. The LG OLED C3 running webOS 25 remains the project target. The other rows report experimental findings.
+
+| webOS | Chromium | Node.js | Home screen and playback | Chat service |
+| --- | ---: | --- | --- | --- |
+| 5 | 68 | 8.12.0 | Static analysis indicates that JavaScript syntax blocks startup. Native HLS still needs TV testing. | The service and `ws` fail syntax checks in an equivalent runtime. |
+| 6 | 79 | 8.12.0 | Static analysis indicates the same startup blocker. Native HLS still needs TV testing. | The service and `ws` fail syntax checks in an equivalent runtime. |
+| 22 | 87 | 12.21.0 | Syntax passes static analysis. Layout and HLS still need TV testing. | The service fails syntax checks. The isolated `ws` test passed over WSS. |
+| 25 | 120 | 16.20.2 | The home screen and HLS were validated in short v0.3.2 tests on the LG C3. | Theater chat was observed on the LG C3. The service also loaded with a Luna mock in the lab. |
+
+[Compatibility Lab, evidence and reproduction instructions (Portuguese)](experiments/compatibility-lab/README.md)
+
 ## Run the tests
 
 After installing the dependencies from the Ubuntu section, install Playwright’s Chromium and run the test suite.

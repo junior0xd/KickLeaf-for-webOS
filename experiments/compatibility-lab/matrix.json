@@ -1,0 +1,163 @@
+{
+  "release": "v0.3.2",
+  "commit": "4124b683811f9ce54fd16428d32b18b0528c78fa",
+  "evidence_categories": {
+    "1": "Análise estática ou documental",
+    "2": "Execução em runtime equivalente ou ferramenta isolada",
+    "3": "Simulador ou emulador LG",
+    "4": "Hardware físico"
+  },
+  "targets": [
+    {
+      "webos": "5",
+      "chromium": 68,
+      "node": "8.12.0",
+      "scope": "Limite inferior experimental",
+      "frontend": {
+        "evidence": 1,
+        "syntax_pass": false,
+        "functional_boot": "blocked_inferred",
+        "artifact": "evidence/frontend.json"
+      },
+      "service": {
+        "evidence": 2,
+        "syntax_pass": false,
+        "ws_load": false,
+        "luna_mock_load": false,
+        "artifact": "evidence/node-8.12.0.namespace.json",
+        "docker_artifact": "evidence/node-8.12.0.docker.json"
+      },
+      "local_transport": {
+        "evidence": 2,
+        "tls12": true,
+        "tls13": false,
+        "reported_curve_list": false,
+        "wss_upgrade_core": true,
+        "wss_echo_ws": "blocked"
+      },
+      "hls": {
+        "evidence": 1,
+        "declared": true,
+        "playback": "untested"
+      },
+      "simulator_or_emulator": "untested",
+      "physical": "untested"
+    },
+    {
+      "webos": "6",
+      "chromium": 79,
+      "node": "8.12.0",
+      "frontend": {
+        "evidence": 1,
+        "syntax_pass": false,
+        "functional_boot": "blocked_inferred",
+        "artifact": "evidence/frontend.json"
+      },
+      "service": {
+        "evidence": 2,
+        "syntax_pass": false,
+        "ws_load": false,
+        "luna_mock_load": false,
+        "artifact": "evidence/node-8.12.0.namespace.json",
+        "docker_artifact": "evidence/node-8.12.0.docker.json"
+      },
+      "local_transport": {
+        "evidence": 2,
+        "tls12": true,
+        "tls13": false,
+        "reported_curve_list": false,
+        "wss_upgrade_core": true,
+        "wss_echo_ws": "blocked"
+      },
+      "hls": {
+        "evidence": 1,
+        "declared": true,
+        "playback": "untested"
+      },
+      "simulator_or_emulator": "untested",
+      "physical": "untested"
+    },
+    {
+      "webos": "22",
+      "chromium": 87,
+      "node": "12.21.0",
+      "frontend": {
+        "evidence": 1,
+        "syntax_pass": true,
+        "functional_boot": "untested",
+        "aspect_ratio": false,
+        "artifact": "evidence/frontend.json"
+      },
+      "service": {
+        "evidence": 2,
+        "syntax_pass": false,
+        "ws_load": true,
+        "luna_mock_load": false,
+        "artifact": "evidence/node-12.21.0.namespace.json",
+        "docker_artifact": "evidence/node-12.21.0.docker.json"
+      },
+      "local_transport": {
+        "evidence": 2,
+        "tls12": true,
+        "tls13": true,
+        "reported_curve_list": true,
+        "wss_upgrade_core": true,
+        "wss_echo_ws": "passed"
+      },
+      "hls": {
+        "evidence": 1,
+        "declared": true,
+        "playback": "untested"
+      },
+      "simulator_or_emulator": "untested",
+      "physical": "untested"
+    },
+    {
+      "webos": "25",
+      "chromium": 120,
+      "node": "16.20.2",
+      "scope": "LG C3, referência de regressão",
+      "frontend": {
+        "evidence": 1,
+        "syntax_pass": true,
+        "functional_boot": "untested_in_this_phase",
+        "artifact": "evidence/frontend.json"
+      },
+      "service": {
+        "evidence": 2,
+        "syntax_pass": true,
+        "ws_load": true,
+        "luna_mock_load": true,
+        "artifact": "evidence/node-16.20.2.namespace.json",
+        "docker_artifact": "evidence/node-16.20.2.docker.json"
+      },
+      "local_transport": {
+        "evidence": 2,
+        "tls12": true,
+        "tls13": true,
+        "reported_curve_list": true,
+        "wss_upgrade_core": true,
+        "wss_echo_ws": "passed"
+      },
+      "hls": {
+        "evidence": 1,
+        "declared": true,
+        "playback": "observed_historical_v0.3.2"
+      },
+      "simulator_or_emulator": "untested",
+      "physical": {
+        "evidence": 4,
+        "observed_in_this_phase": false,
+        "historical_artifact": "../../docs/CONSOLIDACAO-0.3.2.md"
+      }
+    }
+  ],
+  "runtime_reproduction": {
+    "evidence": 2,
+    "modes": [
+      "namespace",
+      "docker"
+    ],
+    "comparison": "evidence/docker-comparison.json"
+  }
+}

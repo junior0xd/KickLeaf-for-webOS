@@ -1,0 +1,105 @@
+{
+  "evidence": 2,
+  "scope": "Local FFmpeg decode of synthetic VOD variants",
+  "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+  "ffprobe": "ffprobe version 6.1.1-3ubuntu5 Copyright (c) 2007-2023 the FFmpeg developers",
+  "variants": {
+    "low": {
+      "programs": [
+        {
+          "streams": [
+            {
+              "codec_name": "h264",
+              "profile": "Constrained Baseline",
+              "width": 320,
+              "height": 180,
+              "level": 30
+            },
+            {
+              "codec_name": "aac",
+              "profile": "LC",
+              "sample_rate": "48000",
+              "channels": 2
+            }
+          ]
+        }
+      ],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "profile": "Constrained Baseline",
+          "width": 320,
+          "height": 180,
+          "level": 30
+        },
+        {
+          "codec_name": "aac",
+          "profile": "LC",
+          "sample_rate": "48000",
+          "channels": 2
+        }
+      ],
+      "format": {
+        "duration": "12.000000"
+      }
+    },
+    "high": {
+      "programs": [
+        {
+          "streams": [
+            {
+              "codec_name": "h264",
+              "profile": "Constrained Baseline",
+              "width": 640,
+              "height": 360,
+              "level": 30
+            },
+            {
+              "codec_name": "aac",
+              "profile": "LC",
+              "sample_rate": "48000",
+              "channels": 2
+            }
+          ]
+        }
+      ],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "profile": "Constrained Baseline",
+          "width": 640,
+          "height": 360,
+          "level": 30
+        },
+        {
+          "codec_name": "aac",
+          "profile": "LC",
+          "sample_rate": "48000",
+          "channels": 2
+        }
+      ],
+      "format": {
+        "duration": "12.000000"
+      }
+    }
+  },
+  "hashes": {
+    "high-00.ts": "e2d5cf7ec96a34068db80cf5f277378da5ddb11d25c8ab2b96c4d95fe7d6ebb6",
+    "high-01.ts": "a689e26b2aff41434489945a86c17a15d67c935a948f060e86f14d991f5cbc7a",
+    "high-02.ts": "8a4dfd5fe8ab1ca73af8a926b333646c9501b6859d38241aee1a1a39150db7d2",
+    "high-03.ts": "5b5dd077c08f850fe8a88449629f40406b0b9eab5658ddaef0e729cec0a01849",
+    "high-04.ts": "78fa7344fa83369957f7fa9745b091faf09d528edc35597b4f1b6c44473d38cf",
+    "high-05.ts": "937d1179ed521dbc7559fd4e39d8f0045264b4a3e66caf55fe10476bf5fc975f",
+    "high.m3u8": "75bc79b87d2d7e4d6e30412d4016d878ecb270d91ceeb17c9b317b06f0f9bdba",
+    "low-00.ts": "f4db0002cb91715fbf04bf0322b4b3c2d1a0e85499fec6ba3b0101b4bbfcfb92",
+    "low-01.ts": "58a4b4f0b067682302f8ddccb2b3bb01b17fa75c039e15ca6f27ad3a71c6436b",
+    "low-02.ts": "721eee6b76f9d504b314790aae270236ef96c56fc3ee07b439a8f1582fe35b15",
+    "low-03.ts": "e8863eedfb7ac813763fd2f3ae351c3429d4ce92b4cf3680beae50eb103e3b92",
+    "low-04.ts": "8208b0461bfa734859416d60a441cd3707faa41024c859b83e973a7519e8c8c5",
+    "low-05.ts": "5fc7bce6d3f59391d00a824e8be9642ac932b4bd28f54221b34c45fc62a3f630",
+    "low.m3u8": "7fe24321fbff3eae203a97ad0625d9dadb57e6282df59dfc7f6be2bc6f367169",
+    "master.m3u8": "b3f02140649b8992e49e095f8e334820706728eb103bc8bc14f1d558ddf512e9"
+  },
+  "decode_exit_code": 0,
+  "browser_and_tv_playback": "not run"
+}

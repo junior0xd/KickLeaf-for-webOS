@@ -1,0 +1,47 @@
+{
+  "evidence": 2,
+  "date": "2026-11-28",
+  "daemon_version": "29.1.3",
+  "platform": "linux/amd64",
+  "network_mode": "none",
+  "filesystem": "read-only root and fixture mounts",
+  "isolation": [
+    "non-root UID",
+    "all capabilities dropped",
+    "no-new-privileges",
+    "temporary containers with --rm"
+  ],
+  "exit_status": 0,
+  "runs": {
+    "8.12.0": {
+      "image": "node@sha256:55601b0cbea9435bd49ece19db93a7ff6969195dac155c41e7ecbab17a0d1d6b",
+      "docker_report": "node-8.12.0.docker.json",
+      "namespace_report": "node-8.12.0.namespace.json",
+      "sha256_of_each_report": "8683522b6efb8452c23c0149f0ec71ccba162a5b30dcad61bfdc94a2a57dd826",
+      "identical_reports": true,
+      "openssl": "1.0.2p",
+      "syntax_checks_passed": 21,
+      "syntax_checks_total": 27
+    },
+    "12.21.0": {
+      "image": "node@sha256:296fdda3e93c138bdd4f1fc69e65833a565d5c8f7e96099ec4714330774e40df",
+      "docker_report": "node-12.21.0.docker.json",
+      "namespace_report": "node-12.21.0.namespace.json",
+      "sha256_of_each_report": "aa50500c482750cd0aadaa2803cd8141853e8ce3dcb134b4f4fb69f41be9333a",
+      "identical_reports": true,
+      "openssl": "1.1.1j",
+      "syntax_checks_passed": 22,
+      "syntax_checks_total": 27
+    },
+    "16.20.2": {
+      "image": "node@sha256:c94b82f9827cab6e421b350965a9ef11b25b13ffbd1030536203d541f55dcbe2",
+      "docker_report": "node-16.20.2.docker.json",
+      "namespace_report": "node-16.20.2.namespace.json",
+      "sha256_of_each_report": "e9715f010646e7ed35e0e98a6471fdc40ffa9c24c43bcac7076fb4ca656bb6ad",
+      "identical_reports": true,
+      "openssl": "1.1.1v+quic",
+      "syntax_checks_passed": 27,
+      "syntax_checks_total": 27
+    }
+  }
+}

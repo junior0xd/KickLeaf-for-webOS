@@ -40,11 +40,12 @@ venv/
 *.local.env
 
 # Experimental originals may contain local diagnostics or sensitive observations.
-# Only reviewed public reports are versioned; originals remain in the workspace.
+# Reviewed reports and the compatibility lab are versioned.
 /experiments/*
 !/experiments/reports/
 /experiments/reports/*
 !/experiments/reports/*.md
+!/experiments/compatibility-lab/
 
 # Coletas locais do Inspector.
 /coletas/

@@ -1,0 +1,605 @@
+{
+  "evidence": 2,
+  "versions": {
+    "node": "12.21.0",
+    "v8": "7.8.279.23-node.45",
+    "uv": "1.40.0",
+    "zlib": "1.2.11",
+    "brotli": "1.0.9",
+    "ares": "1.16.1",
+    "modules": "72",
+    "nghttp2": "1.41.0",
+    "napi": "7",
+    "llhttp": "2.1.3",
+    "http_parser": "2.9.4",
+    "openssl": "1.1.1j",
+    "cldr": "37.0",
+    "icu": "67.1",
+    "tz": "2019c",
+    "unicode": "13.0"
+  },
+  "sharedOpenSSL": false,
+  "syntax": {
+    "badges.js": {
+      "ok": true,
+      "error": null
+    },
+    "config.js": {
+      "ok": true,
+      "error": null
+    },
+    "consumers.js": {
+      "ok": true,
+      "error": null
+    },
+    "controller.js": {
+      "ok": false,
+      "error": "service/controller.js:9\n  snapshot(detailed=false){return {session_id:this.current?.id||null,session:this.current?this.current.session.snapshot(detailed):null,totals:{...this.totals},blocked:this.blocked,recent:this.recent.slice()};}\n                                                           ^\n\nSyntaxError: Unexpected token '.'\n    at wrapSafe (internal/modules/cjs/loader.js:915:16)\n    at checkSyntax (internal/main/check_syntax.js:66:3)\n    at internal/main/check_syntax.js:39:3"
+    },
+    "http-client.js": {
+      "ok": false,
+      "error": "service/http-client.js:53\n            const retry = /^\\d+$/.test(header ?? '') ? Number(header) * 1000 : Date.parse(header) - Date.now();\n                                               ^\n\nSyntaxError: Unexpected token '?'\n    at wrapSafe (internal/modules/cjs/loader.js:915:16)\n    at checkSyntax (internal/main/check_syntax.js:66:3)\n    at internal/main/check_syntax.js:39:3"
+    },
+    "metrics.js": {
+      "ok": true,
+      "error": null
+    },
+    "normalize.js": {
+      "ok": true,
+      "error": null
+    },
+    "protocol.js": {
+      "ok": true,
+      "error": null
+    },
+    "service.js": {
+      "ok": false,
+      "error": "service/service.js:28\n    const terminal=controller.current?.session.stopped===true;\n                                      ^\n\nSyntaxError: Unexpected token '.'\n    at wrapSafe (internal/modules/cjs/loader.js:915:16)\n    at checkSyntax (internal/main/check_syntax.js:66:3)\n    at internal/main/check_syntax.js:39:3"
+    },
+    "session.js": {
+      "ok": false,
+      "error": "service/session.js:26\n    return {...this.state,...(detailed&&this.protocol?.leaseExpiresAt!==undefined?{\n                                                      ^\n\nSyntaxError: Unexpected token '.'\n    at wrapSafe (internal/modules/cjs/loader.js:915:16)\n    at checkSyntax (internal/main/check_syntax.js:66:3)\n    at internal/main/check_syntax.js:39:3"
+    },
+    "transport.js": {
+      "ok": true,
+      "error": null
+    },
+    "fifo-common.js": {
+      "ok": true,
+      "error": null
+    },
+    "delivery.js": {
+      "ok": false,
+      "error": "service/delivery.js:10\n const entry={seq,payload,bytes,generated_wall:generatedWall,normalized_wall:this.clock.wall(),admitted_wall:this.clock.wall(),admitted_mono:this.clock.mono(),received_mono:timing?.received,sentTicket:null,everSent:false};if(timing)C.observe(this.latency.receive_admitted_ms,entry.admitted_mono-timing.received);this.queue.push(entry);this.depth();this.counts.admitted++;this.log('admitted',seq,{bytes});return true;}\n                                                                                                                                                                                    ^\n\nSyntaxError: Unexpected token '.'\n    at wrapSafe (internal/modules/cjs/loader.js:915:16)\n    at checkSyntax (internal/main/check_syntax.js:66:3)\n    at internal/main/check_syntax.js:39:3"
+    },
+    "node_modules/ws/index.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/buffer-util.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/constants.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/event-target.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/extension.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/limiter.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/permessage-deflate.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/receiver.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/sender.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/stream.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/subprotocol.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/validation.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/websocket-server.js": {
+      "ok": true,
+      "error": null
+    },
+    "node_modules/ws/lib/websocket.js": {
+      "ok": true,
+      "error": null
+    }
+  },
+  "loads": {
+    "badges.js": {
+      "ok": true,
+      "value": [
+        "badgeSet",
+        "LIMITS",
+        "LEGACY"
+      ]
+    },
+    "config.js": {
+      "ok": true,
+      "value": [
+        "VERSION",
+        "AGENT",
+        "DEFAULT_CHANNEL",
+        "slug",
+        "destination"
+      ]
+    },
+    "consumers.js": {
+      "ok": true,
+      "value": [
+        "Consumers"
+      ]
+    },
+    "controller.js": {
+      "ok": false,
+      "error": {
+        "name": "SyntaxError",
+        "code": null,
+        "message": "Unexpected token '.'"
+      }
+    },
+    "http-client.js": {
+      "ok": false,
+      "error": {
+        "name": "SyntaxError",
+        "code": null,
+        "message": "Unexpected token '?'"
+      }
+    },
+    "metrics.js": {
+      "ok": true,
+      "value": [
+        "Metrics"
+      ]
+    },
+    "normalize.js": {
+      "ok": true,
+      "value": [
+        "normalize",
+        "inspect"
+      ]
+    },
+    "protocol.js": {
+      "ok": true,
+      "value": [
+        "Protocol"
+      ]
+    },
+    "session.js": {
+      "ok": false,
+      "error": {
+        "name": "SyntaxError",
+        "code": null,
+        "message": "Unexpected token '.'"
+      }
+    },
+    "transport.js": {
+      "ok": true,
+      "value": [
+        "Transport"
+      ]
+    },
+    "fifo-common.js": {
+      "ok": true,
+      "value": [
+        "bytes",
+        "same",
+        "assert",
+        "Load",
+        "Journal",
+        "Occupancy",
+        "config",
+        "hist",
+        "observe",
+        "percentile",
+        "clock"
+      ]
+    },
+    "delivery.js": {
+      "ok": false,
+      "error": {
+        "name": "SyntaxError",
+        "code": null,
+        "message": "Unexpected token '.'"
+      }
+    },
+    "ws": {
+      "ok": true,
+      "value": "function"
+    },
+    "service.js (mock Luna)": {
+      "ok": false,
+      "error": {
+        "name": "SyntaxError",
+        "code": null,
+        "message": "Unexpected token '.'"
+      }
+    }
+  },
+  "checks": {
+    "destination": {
+      "ok": true,
+      "value": {
+        "accepted": "https://web.kick.com",
+        "rejected": {
+          "ok": false,
+          "error": {
+            "name": "Error",
+            "code": null,
+            "message": "invalid_destination"
+          }
+        }
+      }
+    },
+    "sessionConstructor": {
+      "ok": false,
+      "error": {
+        "name": "SyntaxError",
+        "code": null,
+        "message": "Unexpected token '.'"
+      }
+    },
+    "http": {
+      "ok": true,
+      "value": {
+        "status": 200,
+        "httpVersion": "1.1"
+      }
+    },
+    "untrustedCA": {
+      "ok": false,
+      "error": {
+        "name": "Error",
+        "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+        "message": "unable to verify the first certificate"
+      }
+    },
+    "wrongHostname": {
+      "ok": false,
+      "error": {
+        "name": "Error",
+        "code": "ERR_TLS_CERT_ALTNAME_INVALID",
+        "message": "Hostname/IP does not match certificate's altnames: Host: wrong.invalid. is not in the cert's altnames: IP Address:127.0.0.1"
+      }
+    },
+    "tls13": {
+      "ok": true,
+      "value": {
+        "status": 200,
+        "httpVersion": "1.1",
+        "authorized": true,
+        "protocol": "TLSv1.3",
+        "cipher": "TLS_AES_256_GCM_SHA384"
+      }
+    },
+    "httpsURLWithOptions": {
+      "ok": true,
+      "value": {
+        "status": 200,
+        "authorized": true,
+        "reusedSocket": "boolean"
+      }
+    },
+    "httpClientLoopback": {
+      "ok": false,
+      "error": {
+        "name": "SyntaxError",
+        "code": null,
+        "message": "Unexpected token '?'"
+      }
+    },
+    "wss": {
+      "ok": true,
+      "value": {
+        "echo": "fixture",
+        "network": {
+          "endpoint": "wss://realtime.fixture.platform.kick.com/connection/websocket",
+          "tcp_established": true,
+          "tls": {
+            "authorized": true,
+            "protocol": "TLSv1.2"
+          },
+          "upgrade_status": 101,
+          "socket_plaintext_bytes": {
+            "written": 266,
+            "read": 161
+          },
+          "close_code": 1000
+        },
+        "untrusted": {
+          "ok": false,
+          "error": {
+            "name": "Error",
+            "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+            "message": "unable to verify the first certificate"
+          }
+        }
+      }
+    },
+    "wssUpgradeOnly": {
+      "ok": true,
+      "value": {
+        "status": 101,
+        "authorized": true,
+        "protocol": "TLSv1.2"
+      }
+    }
+  },
+  "tls": {
+    "reported": {
+      "curve": "X25519:prime256v1:secp384r1",
+      "context": {
+        "ok": true,
+        "value": "created"
+      },
+      "https": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "httpVersion": "1.1",
+          "authorized": true,
+          "protocol": "TLSv1.2",
+          "cipher": "ECDHE-RSA-AES128-GCM-SHA256"
+        }
+      }
+    },
+    "nist": {
+      "curve": "prime256v1:secp384r1",
+      "context": {
+        "ok": true,
+        "value": "created"
+      },
+      "https": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "httpVersion": "1.1",
+          "authorized": true,
+          "protocol": "TLSv1.2",
+          "cipher": "ECDHE-RSA-AES128-GCM-SHA256"
+        }
+      }
+    },
+    "p256": {
+      "curve": "prime256v1",
+      "context": {
+        "ok": true,
+        "value": "created"
+      },
+      "https": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "httpVersion": "1.1",
+          "authorized": true,
+          "protocol": "TLSv1.2",
+          "cipher": "ECDHE-RSA-AES128-GCM-SHA256"
+        }
+      }
+    },
+    "auto": {
+      "curve": "auto",
+      "context": {
+        "ok": true,
+        "value": "created"
+      },
+      "https": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "httpVersion": "1.1",
+          "authorized": true,
+          "protocol": "TLSv1.2",
+          "cipher": "ECDHE-RSA-AES128-GCM-SHA256"
+        }
+      }
+    },
+    "default": {
+      "curve": null,
+      "context": {
+        "ok": true,
+        "value": "created"
+      },
+      "https": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "httpVersion": "1.1",
+          "authorized": true,
+          "protocol": "TLSv1.2",
+          "cipher": "ECDHE-RSA-AES128-GCM-SHA256"
+        }
+      }
+    }
+  },
+  "capabilities": {
+    "globalURL": "function",
+    "moduleURL": "function",
+    "globalThis": "object",
+    "globalPerformance": "undefined",
+    "globalTextEncoder": "function",
+    "utilTextEncoder": "function",
+    "randomUUID": "undefined",
+    "bufferIsUtf8": "undefined",
+    "zlibCreateBrotliDecompress": "function",
+    "perfHooks": "function",
+    "defaultECDHCurve": "auto",
+    "rootCertificates": 138,
+    "curves": [
+      "Oakley-EC2N-3",
+      "Oakley-EC2N-4",
+      "SM2",
+      "brainpoolP160r1",
+      "brainpoolP160t1",
+      "brainpoolP192r1",
+      "brainpoolP192t1",
+      "brainpoolP224r1",
+      "brainpoolP224t1",
+      "brainpoolP256r1",
+      "brainpoolP256t1",
+      "brainpoolP320r1",
+      "brainpoolP320t1",
+      "brainpoolP384r1",
+      "brainpoolP384t1",
+      "brainpoolP512r1",
+      "brainpoolP512t1",
+      "c2pnb163v1",
+      "c2pnb163v2",
+      "c2pnb163v3",
+      "c2pnb176v1",
+      "c2pnb208w1",
+      "c2pnb272w1",
+      "c2pnb304w1",
+      "c2pnb368w1",
+      "c2tnb191v1",
+      "c2tnb191v2",
+      "c2tnb191v3",
+      "c2tnb239v1",
+      "c2tnb239v2",
+      "c2tnb239v3",
+      "c2tnb359v1",
+      "c2tnb431r1",
+      "prime192v1",
+      "prime192v2",
+      "prime192v3",
+      "prime239v1",
+      "prime239v2",
+      "prime239v3",
+      "prime256v1",
+      "secp112r1",
+      "secp112r2",
+      "secp128r1",
+      "secp128r2",
+      "secp160k1",
+      "secp160r1",
+      "secp160r2",
+      "secp192k1",
+      "secp224k1",
+      "secp224r1",
+      "secp256k1",
+      "secp384r1",
+      "secp521r1",
+      "sect113r1",
+      "sect113r2",
+      "sect131r1",
+      "sect131r2",
+      "sect163k1",
+      "sect163r1",
+      "sect163r2",
+      "sect193r1",
+      "sect193r2",
+      "sect233k1",
+      "sect233r1",
+      "sect239k1",
+      "sect283k1",
+      "sect283r1",
+      "sect409k1",
+      "sect409r1",
+      "sect571k1",
+      "sect571r1",
+      "wap-wsg-idm-ecid-wtls1",
+      "wap-wsg-idm-ecid-wtls10",
+      "wap-wsg-idm-ecid-wtls11",
+      "wap-wsg-idm-ecid-wtls12",
+      "wap-wsg-idm-ecid-wtls3",
+      "wap-wsg-idm-ecid-wtls4",
+      "wap-wsg-idm-ecid-wtls5",
+      "wap-wsg-idm-ecid-wtls6",
+      "wap-wsg-idm-ecid-wtls7",
+      "wap-wsg-idm-ecid-wtls8",
+      "wap-wsg-idm-ecid-wtls9"
+    ],
+    "ciphers": [
+      "aes128-gcm-sha256",
+      "aes128-sha",
+      "aes128-sha256",
+      "aes256-gcm-sha384",
+      "aes256-sha",
+      "aes256-sha256",
+      "dhe-psk-aes128-cbc-sha",
+      "dhe-psk-aes128-cbc-sha256",
+      "dhe-psk-aes128-gcm-sha256",
+      "dhe-psk-aes256-cbc-sha",
+      "dhe-psk-aes256-cbc-sha384",
+      "dhe-psk-aes256-gcm-sha384",
+      "dhe-psk-chacha20-poly1305",
+      "dhe-rsa-aes128-gcm-sha256",
+      "dhe-rsa-aes128-sha",
+      "dhe-rsa-aes128-sha256",
+      "dhe-rsa-aes256-gcm-sha384",
+      "dhe-rsa-aes256-sha",
+      "dhe-rsa-aes256-sha256",
+      "dhe-rsa-chacha20-poly1305",
+      "ecdhe-ecdsa-aes128-gcm-sha256",
+      "ecdhe-ecdsa-aes128-sha",
+      "ecdhe-ecdsa-aes128-sha256",
+      "ecdhe-ecdsa-aes256-gcm-sha384",
+      "ecdhe-ecdsa-aes256-sha",
+      "ecdhe-ecdsa-aes256-sha384",
+      "ecdhe-ecdsa-chacha20-poly1305",
+      "ecdhe-psk-aes128-cbc-sha",
+      "ecdhe-psk-aes128-cbc-sha256",
+      "ecdhe-psk-aes256-cbc-sha",
+      "ecdhe-psk-aes256-cbc-sha384",
+      "ecdhe-psk-chacha20-poly1305",
+      "ecdhe-rsa-aes128-gcm-sha256",
+      "ecdhe-rsa-aes128-sha",
+      "ecdhe-rsa-aes128-sha256",
+      "ecdhe-rsa-aes256-gcm-sha384",
+      "ecdhe-rsa-aes256-sha",
+      "ecdhe-rsa-aes256-sha384",
+      "ecdhe-rsa-chacha20-poly1305",
+      "psk-aes128-cbc-sha",
+      "psk-aes128-cbc-sha256",
+      "psk-aes128-gcm-sha256",
+      "psk-aes256-cbc-sha",
+      "psk-aes256-cbc-sha384",
+      "psk-aes256-gcm-sha384",
+      "psk-chacha20-poly1305",
+      "rsa-psk-aes128-cbc-sha",
+      "rsa-psk-aes128-cbc-sha256",
+      "rsa-psk-aes128-gcm-sha256",
+      "rsa-psk-aes256-cbc-sha",
+      "rsa-psk-aes256-cbc-sha384",
+      "rsa-psk-aes256-gcm-sha384",
+      "rsa-psk-chacha20-poly1305",
+      "srp-aes-128-cbc-sha",
+      "srp-aes-256-cbc-sha",
+      "srp-rsa-aes-128-cbc-sha",
+      "srp-rsa-aes-256-cbc-sha",
+      "tls_aes_128_ccm_8_sha256",
+      "tls_aes_128_ccm_sha256",
+      "tls_aes_128_gcm_sha256",
+      "tls_aes_256_gcm_sha384",
+      "tls_chacha20_poly1305_sha256"
+    ],
+    "x25519KeyGeneration": {
+      "ok": true,
+      "value": "x25519"
+    }
+  }
+}

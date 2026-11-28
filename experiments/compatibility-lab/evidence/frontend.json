@@ -1,0 +1,1315 @@
+{
+  "evidence": 1,
+  "bcd": "7.2.0",
+  "acorn": "8.15.0",
+  "entry": "native-hls.html",
+  "scripts": [
+    "webOSTV.js",
+    "cdn-badge-url.js",
+    "chat-badges.js",
+    "chat-emotes.js",
+    "fifo-common.js",
+    "fifo-ui.js",
+    "fifo-dom.js",
+    "chat-ui.js",
+    "joint-telemetry.js",
+    "channel.js",
+    "native-api.js",
+    "hls-manifest.js",
+    "kick-http.js",
+    "discovery-api.js",
+    "discovery-home.js",
+    "direct-api.js",
+    "video-stats.js",
+    "video-stats-panel.js",
+    "stream-info.js",
+    "embed-player.js",
+    "native-hls.js"
+  ],
+  "targets": {
+    "68": 2018,
+    "79": 2019,
+    "87": 2021,
+    "120": 2021
+  },
+  "syntax": {
+    "app/embed-player.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/channel.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/native-api.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/native-hls.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/stream-info.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/hls-manifest.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/direct-api.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/kick-http.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/discovery-api.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": false,
+          "error": "Unexpected token (10:38)",
+          "line": 10,
+          "column": 39
+        },
+        "79": {
+          "ok": false,
+          "error": "Unexpected token (10:38)",
+          "line": 10,
+          "column": 39
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/discovery-home.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": false,
+          "error": "Unexpected token (85:17)",
+          "line": 85,
+          "column": 18
+        },
+        "79": {
+          "ok": false,
+          "error": "Unexpected token (85:17)",
+          "line": 85,
+          "column": 18
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/video-stats.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/video-stats-panel.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/chat-ui.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/chat-badges.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": false,
+          "error": "Unexpected token (178:43)",
+          "line": 178,
+          "column": 44
+        },
+        "79": {
+          "ok": false,
+          "error": "Unexpected token (178:43)",
+          "line": 178,
+          "column": 44
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/cdn-badge-url.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/joint-telemetry.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": false,
+          "error": "Unexpected token (14:104)",
+          "line": 14,
+          "column": 105
+        },
+        "79": {
+          "ok": false,
+          "error": "Unexpected token (14:104)",
+          "line": 14,
+          "column": 105
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/webOSTV.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/chat-emotes.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": false,
+          "error": "Unexpected token (87:12)",
+          "line": 87,
+          "column": 13
+        },
+        "79": {
+          "ok": false,
+          "error": "Unexpected token (87:12)",
+          "line": 87,
+          "column": 13
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/fifo-common.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": true
+        },
+        "79": {
+          "ok": true
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/fifo-ui.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": false,
+          "error": "Unexpected token (19:51)",
+          "line": 19,
+          "column": 52
+        },
+        "79": {
+          "ok": false,
+          "error": "Unexpected token (19:51)",
+          "line": 19,
+          "column": 52
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    },
+    "app/fifo-dom.js": {
+      "entry": true,
+      "targets": {
+        "68": {
+          "ok": false,
+          "error": "Unexpected token (25:190)",
+          "line": 25,
+          "column": 191
+        },
+        "79": {
+          "ok": false,
+          "error": "Unexpected token (25:190)",
+          "line": 25,
+          "column": 191
+        },
+        "87": {
+          "ok": true
+        },
+        "120": {
+          "ok": true
+        }
+      }
+    }
+  },
+  "matches": {
+    "javascript.operators.optional_chaining": {
+      "chrome": {
+        "version_added": "80"
+      },
+      "nodejs": {
+        "version_added": "14.0.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Operators/Optional_chaining",
+      "uses": [
+        {
+          "file": "app/discovery-api.js",
+          "line": 24
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 26
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 48
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 52
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 54
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 56
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 80
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 119
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 131
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 132
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 173
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 85
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 116
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 118
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 119
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 130
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 147
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 250
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 251
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 269
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 279
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 281
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 327
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 333
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 341
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 342
+        },
+        {
+          "file": "app/chat-badges.js",
+          "line": 178
+        },
+        {
+          "file": "app/joint-telemetry.js",
+          "line": 14
+        },
+        {
+          "file": "app/chat-emotes.js",
+          "line": 87
+        },
+        {
+          "file": "app/chat-emotes.js",
+          "line": 99
+        },
+        {
+          "file": "app/chat-emotes.js",
+          "line": 137
+        },
+        {
+          "file": "app/chat-emotes.js",
+          "line": 138
+        },
+        {
+          "file": "app/fifo-ui.js",
+          "line": 26
+        },
+        {
+          "file": "app/fifo-dom.js",
+          "line": 35
+        }
+      ]
+    },
+    "javascript.operators.nullish_coalescing": {
+      "chrome": {
+        "version_added": "80"
+      },
+      "nodejs": {
+        "version_added": "14.0.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing",
+      "uses": [
+        {
+          "file": "app/discovery-api.js",
+          "line": 10
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 48
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 50
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 52
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 55
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 58
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 60
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 75
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 132
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 118
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 119
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 327
+        },
+        {
+          "file": "app/joint-telemetry.js",
+          "line": 14
+        },
+        {
+          "file": "app/fifo-ui.js",
+          "line": 19
+        },
+        {
+          "file": "app/fifo-dom.js",
+          "line": 25
+        }
+      ]
+    },
+    "javascript.operators.nullish_coalescing_assignment": {
+      "chrome": {
+        "version_added": "85"
+      },
+      "nodejs": {
+        "version_added": "15.0.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing_assignment",
+      "uses": [
+        {
+          "file": "app/fifo-ui.js",
+          "line": 21
+        }
+      ]
+    },
+    "javascript.builtins.globalThis": {
+      "chrome": {
+        "version_added": "71"
+      },
+      "nodejs": {
+        "version_added": "12.0.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/globalThis",
+      "uses": [
+        {
+          "file": "app/hls-manifest.js",
+          "line": 6
+        },
+        {
+          "file": "app/kick-http.js",
+          "line": 49
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 206
+        },
+        {
+          "file": "app/video-stats.js",
+          "line": 6
+        },
+        {
+          "file": "app/chat-emotes.js",
+          "line": 162
+        },
+        {
+          "file": "app/fifo-common.js",
+          "line": 58
+        },
+        {
+          "file": "app/fifo-ui.js",
+          "line": 29
+        }
+      ]
+    },
+    "javascript.builtins.Object.fromEntries": {
+      "chrome": {
+        "version_added": "73"
+      },
+      "nodejs": {
+        "version_added": "12.0.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object/fromEntries",
+      "uses": [
+        {
+          "file": "app/fifo-dom.js",
+          "line": 9
+        }
+      ]
+    },
+    "javascript.builtins.Intl.NumberFormat.NumberFormat.options_parameter.options_notation_parameter": {
+      "chrome": {
+        "version_added": "77"
+      },
+      "nodejs": {
+        "version_added": "12.11.0"
+      },
+      "uses": [
+        {
+          "file": "app/discovery-home.js",
+          "line": 6
+        }
+      ]
+    },
+    "api.Element.replaceChildren": {
+      "chrome": {
+        "version_added": "86"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/API/Element/replaceChildren",
+      "uses": [
+        {
+          "file": "app/native-hls.js",
+          "line": 135
+        },
+        {
+          "file": "app/native-hls.js",
+          "line": 352
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 141
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 216
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 250
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 251
+        }
+      ]
+    },
+    "api.HTMLImageElement.loading": {
+      "chrome": {
+        "version_added": "77"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/API/HTMLImageElement/loading",
+      "uses": [
+        {
+          "file": "app/discovery-home.js",
+          "line": 68
+        }
+      ]
+    },
+    "api.HTMLVideoElement.getVideoPlaybackQuality": {
+      "chrome": {
+        "version_added": "80"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/API/HTMLVideoElement/getVideoPlaybackQuality",
+      "uses": [
+        {
+          "file": "app/video-stats.js",
+          "line": 74
+        },
+        {
+          "file": "app/video-stats.js",
+          "line": 75
+        }
+      ]
+    },
+    "api.HTMLElement.focus.options_preventScroll_parameter": {
+      "chrome": {
+        "version_added": "64"
+      },
+      "uses": [
+        {
+          "file": "app/discovery-home.js",
+          "line": 147
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 282
+        },
+        {
+          "file": "app/discovery-home.js",
+          "line": 298
+        }
+      ]
+    },
+    "api.Performance.timeOrigin": {
+      "chrome": {
+        "version_added": "62"
+      },
+      "nodejs": {
+        "version_added": "8.5.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/API/Performance/timeOrigin",
+      "uses": [
+        {
+          "file": "app/chat-ui.js",
+          "line": 49
+        },
+        {
+          "file": "app/chat-ui.js",
+          "line": 51
+        }
+      ]
+    },
+    "api.PerformanceObserver.supportedEntryTypes_static": {
+      "chrome": {
+        "version_added": "73"
+      },
+      "nodejs": {
+        "version_added": "16.0.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/API/PerformanceObserver/supportedEntryTypes_static",
+      "uses": [
+        {
+          "file": "app/joint-telemetry.js",
+          "line": 10
+        }
+      ]
+    },
+    "api.IntersectionObserver": {
+      "chrome": {
+        "version_added": "51"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/API/IntersectionObserver",
+      "uses": [
+        {
+          "file": "app/discovery-home.js",
+          "line": 55
+        }
+      ]
+    },
+    "api.AbortController": {
+      "chrome": {
+        "version_added": "66"
+      },
+      "nodejs": {
+        "version_added": "14.17.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/API/AbortController",
+      "uses": [
+        {
+          "file": "app/native-hls.js",
+          "line": 309
+        },
+        {
+          "file": "app/kick-http.js",
+          "line": 8
+        },
+        {
+          "file": "app/discovery-api.js",
+          "line": 124
+        },
+        {
+          "file": "app/chat-badges.js",
+          "line": 56
+        }
+      ]
+    },
+    "api.Response.body": {
+      "chrome": {
+        "version_added": "43"
+      },
+      "nodejs": {
+        "version_added": "18.0.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/API/Response/body",
+      "uses": [
+        {
+          "file": "app/kick-http.js",
+          "line": 20
+        },
+        {
+          "file": "app/kick-http.js",
+          "line": 24
+        },
+        {
+          "file": "app/chat-badges.js",
+          "line": 66
+        },
+        {
+          "file": "app/chat-badges.js",
+          "line": 92
+        }
+      ]
+    },
+    "api.ReadableStream.getReader": {
+      "chrome": {
+        "version_added": "43"
+      },
+      "nodejs": {
+        "version_added": "16.5.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/API/ReadableStream/getReader",
+      "uses": [
+        {
+          "file": "app/kick-http.js",
+          "line": 24
+        },
+        {
+          "file": "app/chat-badges.js",
+          "line": 66
+        }
+      ]
+    },
+    "api.TextDecoder": {
+      "chrome": {
+        "version_added": "38"
+      },
+      "nodejs": [
+        {
+          "version_added": "11.0.0"
+        },
+        {
+          "notes": "Available as a part of the <code>util</code> module.",
+          "partial_implementation": true,
+          "version_added": "8.3.0",
+          "version_last": "10.9.0",
+          "version_removed": "11.0.0"
+        }
+      ],
+      "source": "https://developer.mozilla.org/docs/Web/API/TextDecoder",
+      "uses": [
+        {
+          "file": "app/kick-http.js",
+          "line": 24
+        }
+      ]
+    },
+    "javascript.builtins.Promise.finally": {
+      "chrome": {
+        "version_added": "63"
+      },
+      "nodejs": {
+        "version_added": "10.0.0"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Promise/finally",
+      "uses": [
+        {
+          "file": "app/discovery-api.js",
+          "line": 196
+        },
+        {
+          "file": "app/chat-ui.js",
+          "line": 30
+        },
+        {
+          "file": "app/chat-badges.js",
+          "line": 54
+        }
+      ]
+    },
+    "css.types.clamp": {
+      "chrome": {
+        "version_added": "79"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/CSS/Reference/Values/clamp",
+      "uses": [
+        {
+          "file": "app/oled-tokens.css",
+          "line": 13
+        },
+        {
+          "file": "app/oled-tokens.css",
+          "line": 14
+        },
+        {
+          "file": "app/oled-tokens.css",
+          "line": 15
+        },
+        {
+          "file": "app/oled-tokens.css",
+          "line": 16
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 59
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 60
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 86
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 92
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 96
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 99
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 105
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 117
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 7
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 8
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 9
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 11
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 12
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 13
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 14
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 15
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 16
+        }
+      ]
+    },
+    "css.types.min": {
+      "chrome": {
+        "version_added": "79"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/CSS/Reference/Values/min",
+      "uses": [
+        {
+          "file": "app/discovery-home.css",
+          "line": 81
+        }
+      ]
+    },
+    "css.types.max": {
+      "chrome": {
+        "version_added": "79"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/CSS/Reference/Values/max",
+      "uses": [
+        {
+          "file": "app/native-playback.css",
+          "line": 81
+        }
+      ]
+    },
+    "css.properties.aspect-ratio": {
+      "chrome": {
+        "version_added": "88"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/aspect-ratio",
+      "uses": [
+        {
+          "file": "app/native-playback.css",
+          "line": 87
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 222
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 254
+        }
+      ]
+    },
+    "css.properties.inset": {
+      "chrome": {
+        "version_added": "87"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/inset",
+      "uses": [
+        {
+          "file": "app/style.css",
+          "line": 13
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 3
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 8
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 31
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 55
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 71
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 95
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 228
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 305
+        }
+      ]
+    },
+    "css.properties.padding-inline": {
+      "chrome": {
+        "version_added": "87"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/padding-inline",
+      "uses": [
+        {
+          "file": "app/discovery-home.css",
+          "line": 59
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 114
+        }
+      ]
+    },
+    "css.properties.overflow-wrap.anywhere": {
+      "chrome": {
+        "version_added": "80"
+      },
+      "uses": [
+        {
+          "file": "app/style.css",
+          "line": 66
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 101
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 107
+        },
+        {
+          "file": "app/chat.css",
+          "line": 3
+        },
+        {
+          "file": "app/chat.css",
+          "line": 6
+        },
+        {
+          "file": "app/chat.css",
+          "line": 17
+        }
+      ]
+    },
+    "css.properties.outline": {
+      "chrome": [
+        {
+          "version_added": "94"
+        },
+        {
+          "notes": "Before Chrome 94, <code>outline</code> does not follow the shape of <code>border-radius</code>.",
+          "partial_implementation": true,
+          "version_added": "1",
+          "version_last": "93",
+          "version_removed": "94"
+        }
+      ],
+      "source": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/outline",
+      "uses": [
+        {
+          "file": "app/style.css",
+          "line": 4
+        },
+        {
+          "file": "app/style.css",
+          "line": 10
+        },
+        {
+          "file": "app/style.css",
+          "line": 31
+        },
+        {
+          "file": "app/style.css",
+          "line": 33
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 24
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 43
+        }
+      ]
+    },
+    "css.properties.scroll-margin": {
+      "chrome": {
+        "version_added": "69"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/scroll-margin",
+      "uses": [
+        {
+          "file": "app/discovery-home.css",
+          "line": 217
+        }
+      ]
+    },
+    "css.properties.scrollbar-width": {
+      "chrome": {
+        "version_added": "121"
+      },
+      "source": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/scrollbar-width",
+      "uses": [
+        {
+          "file": "app/discovery-home.css",
+          "line": 24
+        }
+      ]
+    },
+    "css.properties.gap.flex_context": {
+      "chrome": {
+        "version_added": "84"
+      },
+      "uses": [
+        {
+          "file": "app/style.css",
+          "line": 17
+        },
+        {
+          "file": "app/style.css",
+          "line": 34
+        },
+        {
+          "file": "app/style.css",
+          "line": 49
+        },
+        {
+          "file": "app/style.css",
+          "line": 64
+        },
+        {
+          "file": "app/native-playback.css",
+          "line": 123
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 134
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 148
+        },
+        {
+          "file": "app/discovery-home.css",
+          "line": 248
+        }
+      ]
+    }
+  }
+}

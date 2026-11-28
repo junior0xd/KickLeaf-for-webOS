@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Compatibility Lab — Reprodução HLS</title>
+<h1>Reprodução HLS local</h1>
+<label for="stream">Playlist</label>
+<select id="stream">
+  <option value="master">Master com duas variantes</option>
+  <option value="low">320 × 180</option>
+  <option value="high">640 × 360</option>
+</select>
+<button id="play">Iniciar teste</button>
+<p><video id="media" controls playsinline preload="none" width="640"></video></p>
+<pre id="samples"></pre>
+<script src="video-stats.js"></script>
+<script>
+(function () {
+  'use strict';
+  var video = document.getElementById('media');
+  var status = document.getElementById('samples');
+  var stats = KickVideoStats.create();
+  var events = [], started = performance.now(), playError = null;
+  var types = ['application/vnd.apple.mpegurl', 'application/x-mpegURL',
+    'video/mp4; codecs="avc1.42C01E, mp4a.40.2"'];
+  var declared = {};
+  types.forEach(function (type) { declared[type] = video.canPlayType(type); });
+  function render() {
+    status.textContent = JSON.stringify({
+      userAgent: navigator.userAgent, declared: declared,
+      playError: playError, mediaErrorCode: video.error && video.error.code,
+      currentTime: video.currentTime, audioMuted: video.muted,
+      metrics: stats.snapshot(), events: events
+    }, null, 2);
+  }
+  ['loadedmetadata', 'playing', 'waiting', 'pause', 'seeked', 'ended', 'error'].forEach(function (name) {
+    video.addEventListener(name, function () {
+      events.push({ event: name, ms: Math.round(performance.now() - started), position: video.currentTime });
+      if (events.length > 30) events.shift();
+      render();
+    });
+  });
+  document.getElementById('play').addEventListener('click', function () {
+    var selection = document.getElementById('stream').value;
+    events = []; playError = null; started = performance.now();
+    stats.attach(video, {quality: selection});
+    video.src = selection + '.m3u8';
+    var playing = video.play();
+    if (playing && playing.catch) playing.catch(function (error) { playError = error.name; render(); });
+  });
+  setInterval(render, 1000);
+  render();
+}());
+</script>

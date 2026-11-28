@@ -62,6 +62,19 @@ Se você já tem o KickTV Alpha instalado, o webOS instala o KickLeaf (`com.kick
 
 Selecione **Ao vivo** para habilitar a listagem experimental de transmissões. O app lembra a escolha nas próximas aberturas. [Condições de uso e roteiro de validação](docs/DESCOBERTA.md)
 
+## Matriz de compatibilidade
+
+Resultados do Compatibility Lab para a v0.3.2. A LG OLED C3 com webOS 25 continua sendo o alvo do projeto. As demais linhas são resultados experimentais.
+
+| webOS | Chromium | Node.js | Tela inicial e reprodução | Serviço de chat |
+| --- | ---: | --- | --- | --- |
+| 5 | 68 | 8.12.0 | A análise estática indica que a sintaxe impede a inicialização funcional. HLS nativo ainda pendente de teste em TV. | Falha de sintaxe no serviço e no `ws` em runtime equivalente. |
+| 6 | 79 | 8.12.0 | A análise estática indica o mesmo bloqueio de inicialização. HLS nativo ainda pendente de teste em TV. | Falha de sintaxe no serviço e no `ws` em runtime equivalente. |
+| 22 | 87 | 12.21.0 | A sintaxe passa na análise estática. Layout e HLS ainda pendentes de teste em TV. | O serviço falha na sintaxe. O `ws` passou no ensaio WSS isolado. |
+| 25 | 120 | 16.20.2 | A tela inicial e o HLS foram validados em ensaios curtos na LG C3 na consolidação da v0.3.2. | Chat em Teatro observado na LG C3. O serviço também carregou com mock de Luna no laboratório. |
+
+[Compatibility Lab, evidências e instruções de reprodução](experiments/compatibility-lab/README.md)
+
 ## Executar os testes
 
 Depois de instalar as dependências acima, prepare o Chromium do Playwright e execute a suíte.
