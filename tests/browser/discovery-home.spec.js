@@ -1,4 +1,4 @@
-const {test,expect}=require('@playwright/test');
+const {test,expect}=require('./helpers/test');
 const listing='https://web.kick.com/api/v1/livestreams?';
 const playback='https://test.playback.live-video.net/master.m3u8';
 const headers={'Access-Control-Allow-Origin':'*'};
@@ -13,13 +13,12 @@ const items=(start,count)=>Array.from({length:count},(_,index)=>{
 });
 const directory=(livestreams,next_cursor)=>({data:{livestreams,pagination:{next_cursor}}});
 const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2FcAAAAASUVORK5CYII=','base64');
-async function configure(page,listingEnabled=true) {
-  await page.addInitScript(listingEnabled=>{
-    if (listingEnabled) localStorage.setItem('kickleaf.liveListingEnabled','true');
+async function configure(page) {
+  await page.addInitScript(()=>{
     HTMLMediaElement.prototype.load=function(){};
     HTMLMediaElement.prototype.pause=function(){};
     HTMLMediaElement.prototype.play=function(){queueMicrotask(()=>this.dispatchEvent(new Event('playing')));return Promise.resolve();};
-  },listingEnabled);
+  });
   await page.route('https://web.kick.com/api/v1/events/browse?**',r=>r.fulfill({headers,json:{data:{events:[]}}}));
   await page.route('https://kick.com/',r=>r.fulfill({headers,contentType:'text/html',body:'<main></main>'}));
   await page.route('https://kick.com/api/v2/channels/**',r=>r.fulfill({headers,json:{data:{id:999,playback_url:playback,viewers:7}}}));
@@ -237,27 +236,23 @@ test('em 3840 × 2160 os cinco cards cabem e o formulário respeita o teclado da
   await expect(cards.first()).toBeFocused();
 });
 
-test('Ao vivo habilita a listagem sem parâmetros e mantém a escolha após reabrir', async ({page})=>{
-  await configure(page,false);
+test('a listagem abre por padrão e Ao vivo leva o foco aos cards', async ({page})=>{
+  await configure(page);
   let calls=0;
   await page.route(listing+'**',r=>{calls++;return r.fulfill({headers,json:directory(items(1,5),null)});});
   await page.goto('/');
-  await expect(page.locator('#browse')).toBeHidden();
-  expect(calls).toBe(0);
+  const cards=page.locator('#browse-grid .browse-card');
+  await expect(cards).toHaveCount(5);
+  await expect(page.locator('#home-start')).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#home-live')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#browse-grid .browse-card')).toHaveCount(5);
+  await expect(cards.first()).toBeFocused();
   expect(calls).toBe(1);
-  await page.goto('/');
-  await expect(page.locator('#browse-grid .browse-card')).toHaveCount(5);
-  expect(calls).toBe(2);
 });
-
 
 test('histórico atualiza perfis, mantém identidade e foco e agrupa estados por recência',async({page})=>{
   await page.clock.install();
-  await configure(page,false);
+  await configure(page);
   const profiles=[];
   await page.route('https://kick.com/api/v2/channels/**',r=>{
     const parts=new URL(r.request().url()).pathname.split('/');
@@ -303,99 +298,77 @@ test('histórico atualiza perfis, mantém identidade e foco e agrupa estados por
   expect(profiles).toHaveLength(4);
 });
 
-test('destaques alternam a cada dez segundos e pelo controle',async({page})=>{
+const promoHTML=(title,file='promo')=>`<div style="background-image:url('https://cms.kick.com/api/event-banner-media/file/${file}.png?prefix=media%2Fevent-banner')"><p aria-label="Announcement">${title}</p></div>`;
+const eventItem=(id,fields={})=>({id,phase:'live',is_draft:false,title:'Evento '+id,
+  assets:{promo_banner:`https://content.kick.com/public/events/promo/banners/01a1e6f0-de90-7eb2-838c-${String(id).padStart(12,'0')}.png`},...fields});
+
+test('promos do CMS giram em faixa baixa e ignoram banners editoriais da inicial',async({page})=>{
   await page.clock.install();
   await configure(page);
-  let homeRequests=0, calendarRequests=0;
-  const requested=[];
-  const imageA='https://cms.kick.com/api/event-banner-media/file/banner%20(1).png?prefix=media%2Fevent-banner';
-  const imageB='https://content.kick.com/public/events/banners/01a1e6f0-de90-7eb2-838c-50ac88505f31.png';
-  const announcement=`<div style="background-image:url('${imageA}')"><p aria-label="Announcement">Oferta &amp; notícia</p></div>`;
-  await page.route('https://kick.com/',r=>{
-    homeRequests++;
-    return r.fulfill({headers,contentType:'text/html',body:`<main>${announcement}${announcement}
-      <section><img src="${imageB}" alt="Torneio"><h2>Torneio</h2></section>
-      <section><img src="https://evil.test/image.png"><h2>Imagem externa</h2></section>
-      <script>window.upstreamScriptExecuted=true</script></main>`});
-  });
-  await page.route('https://web.kick.com/api/v1/events/browse?**',r=>{calendarRequests++;return r.abort();});
-  await page.route('https://**.kick.com/**',async r=>{
-    if(![imageA,imageB].includes(r.request().url())) return r.fallback();
-    requested.push(r.request().url());
-    const height=r.request().url()===imageA ? 50 : 100;
-    return r.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="${height}"/>`});
-  });
+  const promoA=promoHTML('Campanha A','a'), promoB=promoHTML('Campanha B','b');
+  await page.route('https://kick.com/',r=>r.fulfill({headers,contentType:'text/html',body:`<main>${promoA}${promoA}${promoB}
+    <section><img src="https://content.kick.com/public/events/banners/01a1e6f0-de90-7eb2-838c-50ac88505f31.png" alt="Evento editorial"><h2>Evento editorial</h2></section>
+    <script>window.upstreamScriptExecuted=true</script></main>`}));
+  await page.route('https://cms.kick.com/**',r=>r.fulfill({contentType:'image/png',body:pixel}));
   await page.route(listing+'**',r=>r.fulfill({headers,json:directory(items(1,5),null)}));
   await page.goto('/');
   const carousel=page.locator('#highlights-carousel');
-  await expect(carousel).toBeVisible();
-  await expect(carousel.locator('img')).toHaveCount(1);
-  await expect(carousel.locator('img')).toHaveAttribute('src',imageA);
-  await expect(carousel.locator('#highlight-status')).toContainText('Oferta & notícia');
-  await expect(carousel.locator('#highlight-pagination span')).toHaveCount(2);
-  expect(new Set(requested)).toEqual(new Set([imageA,imageB]));
-  const firstArt=await carousel.locator('.highlight-art').boundingBox();
-  expect(firstArt.height/firstArt.width).toBeCloseTo(.25,2);
-  await expect(carousel.locator('.highlight-caption, button, a')).toHaveCount(0);
-  const backdrop=carousel.locator('canvas');
-  await expect(backdrop).toHaveAttribute('width','256');
-  await expect(backdrop).toHaveAttribute('height','64');
-  await expect(backdrop).toHaveCSS('filter',/blur.*brightness/);
-  await expect(carousel.locator('img')).toHaveCSS('object-fit','contain');
+  await expect(carousel.locator('.promo-announcement')).toHaveText('Campanha A');
+  await expect(carousel.locator('.home-pagination span')).toHaveCount(2);
+  expect((await carousel.locator('#highlight-slide').boundingBox()).height).toBeLessThan(120);
+  await expect(carousel.locator('button, a')).toHaveCount(0);
   expect(await page.evaluate(()=>window.upstreamScriptExecuted)).toBeUndefined();
   await page.keyboard.press('ArrowDown');
   await expect(carousel).toBeFocused();
-  await page.clock.fastForward(10_000);
-  await expect(carousel.locator('#highlight-pagination .is-current')).toHaveCount(1);
-  await expect(carousel.locator('#highlight-status')).toContainText('Torneio');
-  await expect(carousel).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
-  await expect(carousel.locator('#highlight-status')).toContainText('Oferta & notícia');
-  await page.keyboard.press('ArrowRight');
-  await expect(carousel.locator('img')).toHaveAttribute('src',imageB);
-  await expect(carousel.locator('#highlight-status')).toContainText('Torneio');
-  expect((await carousel.locator('.highlight-art').boundingBox()).height).toBe(firstArt.height);
-  await expect(carousel.locator('img')).toHaveCount(1);
-  await expect(carousel.locator('#highlight-pagination span').nth(1)).toHaveClass('is-current');
-  await page.keyboard.press('ArrowLeft');
-  await expect(carousel.locator('#highlight-status')).toContainText('Oferta & notícia');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.locator('#browse-grid button').first()).toBeFocused();
-  await page.keyboard.press('Escape');
-  expect(homeRequests).toBe(1);
-  expect(calendarRequests).toBe(0);
-});
-
-test('HTML indisponível oculta destaques e mantém a listagem geral',async({page})=>{
-  await configure(page);
-  await page.route('https://kick.com/',r=>r.fulfill({headers,status:403}));
-  await page.route(listing+'**',r=>r.fulfill({headers,json:directory(items(1,5),null)}));
-  await page.goto('/');
-  await expect(page.locator('#browse-grid button')).toHaveCount(5);
-  await expect(page.locator('#home-highlights')).toBeHidden();
+  await page.clock.fastForward(10000);
+  await expect(carousel.locator('.promo-announcement')).toHaveText('Campanha B');
+  await expect(page.locator('#home-events')).toBeHidden();
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('#browse-grid button').first()).toBeFocused();
 });
 
-test('falha da inicial usa apenas banners de eventos ativos como fallback',async({page})=>{
+test('eventos mantêm ordem da API, dois cards por página e imagens sob demanda',async({page})=>{
   await configure(page);
-  let calls=0;
-  const img='https://content.kick.com/public/events/banners/01a1e6f0-de90-7eb2-838c-50ac88505f31.png';
+  const urls=[];
   await page.route('https://kick.com/',r=>r.fulfill({headers,status:503}));
-  await page.route('https://content.kick.com/**',r=>r.fulfill({contentType:'image/png',body:pixel}));
-  await page.route('https://web.kick.com/api/v1/events/browse?**',r=>{
-    calls++;
-    return r.fulfill({headers,json:{data:{events:[
-      {phase:'upcoming',is_draft:false,title:'Futuro',assets:{banner:img}},
-      {phase:'live',is_draft:false,translated_title:'Evento ao vivo',assets:{banner:img}}
-    ]}}});
+  await page.route('https://content.kick.com/**',r=>{
+    urls.push(r.request().url());
+    return r.fulfill({contentType:'image/png',body:pixel});
   });
+  await page.route('https://web.kick.com/api/v1/events/browse?**',r=>r.fulfill({headers,json:{data:{events:[
+    eventItem(6,{phase:'upcoming',start_time:'2026-11-01T00:00:00Z'}),
+    eventItem(1,{view_count:0,description:'Descrição fornecida',category:{name:'IRL'}}),eventItem(2,{view_count:100}),
+    eventItem(3),eventItem(4),eventItem(5),eventItem(7)
+  ]}}}));
   await page.route(listing+'**',r=>r.fulfill({headers,json:directory(items(1,5),null)}));
   await page.goto('/');
-  await expect(page.locator('#highlight-status')).toContainText('Evento ao vivo');
-  await expect(page.locator('#highlight-pagination')).toBeHidden();
-  await page.locator('#home-start').click();
-  expect(calls).toBe(1);
+  const cards=page.locator('.event-card');
+  await expect(page.locator('#home-highlights')).toBeHidden();
+  await expect(cards.locator('h3')).toHaveText(['Evento 1','Evento 2']);
+  await expect(cards.first()).toContainText('0 espectadores');
+  await expect(cards.first()).toContainText('Descrição fornecida');
+  await expect(cards.nth(1).locator('.event-description, .event-meta')).toHaveCount(0);
+  await expect(page.locator('#events-pagination span')).toHaveCount(3);
+  await expect.poll(()=>urls.length).toBe(2);
+  expect(urls.every(url=>url.endsWith('?width=1600,format=webp,quality=75'))).toBe(true);
+  await expect(cards.first().locator('img')).toHaveCSS('object-fit','contain');
+  await expect(cards.first().locator('img')).toHaveCSS('object-position','100% 50%');
+  await expect(cards.first().locator('canvas')).toHaveAttribute('width','256');
+  const box=await cards.first().boundingBox();
+  expect(box.height).toBeGreaterThan(260);
+  expect(box.height).toBeLessThan(310);
+  expect((await cards.nth(1).boundingBox()).height).toBe(box.height);
+  const liveRow=await page.locator('#browse-grid').boundingBox();
+  expect(1080-liveRow.y).toBeGreaterThan(120);
+  await page.keyboard.press('ArrowDown');
+  await expect(cards.first()).toBeFocused();
+  await press(page,'ArrowRight',2);
+  await expect(cards.locator('h3')).toHaveText(['Evento 3','Evento 4']);
+  await press(page,'ArrowRight',2);
+  await expect(cards.locator('h3')).toHaveText(['Evento 4','Evento 5']);
+  await expect(page.locator('#events-pagination span').nth(2)).toHaveClass('is-current');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#browse-grid button').first()).toBeFocused();
 });
 
 test('categorias vêm da descoberta e carregam uma fileira de quatro por avanço vertical',async({page})=>{

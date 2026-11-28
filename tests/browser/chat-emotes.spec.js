@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test');
 
 
 test('shared CSS shows pending names, deduplicates IDs, and releases its rules', async ({ page }) => {

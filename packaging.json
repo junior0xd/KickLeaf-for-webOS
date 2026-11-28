@@ -18,6 +18,7 @@
     "kick-http.js",
     "discovery-api.js",
     "discovery-home.js",
+    "event-home.js",
     "discovery-home.css",
     "video-stats.js",
     "video-stats-panel.js",

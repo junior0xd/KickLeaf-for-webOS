@@ -2,6 +2,17 @@
 
 Os resultados abaixo pertencem às versões, aos dispositivos e aos cenários descritos. Os [relatórios experimentais sanitizados](experiments/reports/README.md) guardam os hashes dos originais e incluem resultados negativos. Os pacotes experimentais 0.3.x citados nesses relatórios têm identidades próprias. Os documentos completos anteriores à consolidação permanecem disponíveis na árvore da tag `v0.2.8`.
 
+## v0.3.4
+
+- A tela inicial passa a abrir com a faixa de promoções, Eventos ativos e a listagem de lives. **Ao vivo** leva diretamente à listagem.
+- Eventos ativos ocupam um carrossel independente com dois cards por página. A arte oficial aparece em proporção original, com gradiente e metadados sobrepostos.
+- Promoções e eventos são carregados separadamente. A ausência de dados oculta somente a seção afetada. [Descoberta](docs/DESCOBERTA.md)
+
+### Release Notes
+
+- Made the redesigned home screen the default. It loads a compact promotion strip, active events, and live streams automatically.
+- Added a two-card active events carousel with official artwork, live audience figures when available, and remote navigation.
+
 ## v0.3.3
 
 - Atualiza o ícone do launcher com a arte centralizada e configura o fundo `#10181A` no manifesto.

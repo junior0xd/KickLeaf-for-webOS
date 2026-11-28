@@ -1,5 +1,5 @@
 const { action } = require('./helpers/controls');
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test');
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.PalmSystem = { launchParams: '{"mode":"iframe"}' }; });

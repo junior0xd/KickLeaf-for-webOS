@@ -8,10 +8,14 @@ async function setup({streamInfo = {}, width = 1920, height = 1080} = {}){
  for(const name of ['oled-tokens.css','style.css','chat.css','native-playback.css','discovery-home.css'])await page.addStyleTag({path:path.join(BASE,'app',name)});
  await page.addScriptTag({content:`(()=>{
   HTMLMediaElement.prototype.load=function(){this.loads=(this.loads||0)+1;};HTMLMediaElement.prototype.pause=function(){this.testPaused=true;this.dispatchEvent(new Event('pause'));};Object.defineProperty(HTMLMediaElement.prototype,'paused',{get(){return this.testPaused!==false;}});HTMLMediaElement.prototype.play=function(){this.testPaused=false;setTimeout(()=>this.dispatchEvent(new Event('playing')),20);return Promise.resolve();};
-  window.fetch=async function(url){fixture.fetches.push(url);if(url.startsWith('https://kick.com/api/v2/channels/'))return new Response(JSON.stringify({data:{playback_url:'https://test.playback.live-video.net/master.m3u8',...${JSON.stringify(streamInfo)}}}));return new Response('#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720\\n720.m3u8\\n');};
+  window.fetch=async function(url){
+   if(url==='https://kick.com/')return new Response('<main></main>',{headers:{'Content-Type':'text/html'}});
+   if(url.startsWith('https://web.kick.com/api/v1/events/browse?'))return new Response(JSON.stringify({data:{events:[]}}));
+   if(url.startsWith('https://web.kick.com/api/v1/livestreams?'))return new Response(JSON.stringify({data:{livestreams:[]}}));
+   fixture.fetches.push(url);if(url.startsWith('https://kick.com/api/v2/channels/'))return new Response(JSON.stringify({data:{playback_url:'https://test.playback.live-video.net/master.m3u8',...${JSON.stringify(streamInfo)}}}));return new Response('#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720\\n720.m3u8\\n');};
  })();`});
  await installSDK(page);
- for(const name of ['chat-ui.js','joint-telemetry.js','channel.js','native-api.js','hls-manifest.js','kick-http.js','discovery-api.js','direct-api.js','video-stats.js','video-stats-panel.js','stream-info.js','discovery-home.js','embed-player.js','native-hls.js'])await page.addScriptTag({path:path.join(BASE,'app',name)});
+ for(const name of ['chat-ui.js','joint-telemetry.js','channel.js','native-api.js','hls-manifest.js','kick-http.js','discovery-api.js','direct-api.js','video-stats.js','video-stats-panel.js','stream-info.js','event-home.js','discovery-home.js','embed-player.js','native-hls.js'])await page.addScriptTag({path:path.join(BASE,'app',name)});
  return {page,outbound};
 }
 async function watch(page,channel='yoda'){await page.fill('#channel',channel);await page.click('#watch');await page.waitForSelector('video');await page.waitForFunction(()=>!document.getElementById('notice').hidden===false);}

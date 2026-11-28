@@ -60,7 +60,7 @@ In the app, enter a channel name or URL and select **Assistir** (Watch). Press *
 
 If you already have KickTV Alpha installed, webOS installs KickLeaf (`com.kickleaf.client`) as a separate app. KickLeaf starts with its default settings.
 
-Select **Ao vivo** (Live) to enable the experimental stream listing. The app remembers your choice. [Terms and validation instructions](docs/DESCOBERTA.md)
+The home screen loads promotions, active events, and live streams by default. Select **Ao vivo** (Live) to jump to the stream listing. [Terms and validation instructions](docs/DESCOBERTA.md)
 
 ## Compatibility matrix
 

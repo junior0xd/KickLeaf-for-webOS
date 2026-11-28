@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test');
 
 test.beforeEach(async ({ page }) => {
   // O embed remoto é substituído apenas nos testes de interface. Não prova reprodução.

@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test');
 const { openSettings } = require('./helpers/controls');
 
 for (const mode of ['direct-hls', 'iframe']) {

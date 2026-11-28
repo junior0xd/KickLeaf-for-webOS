@@ -2,7 +2,6 @@
   'use strict';
   const groupSize = 5, categorySize = 4, maxCategories = 8, refreshPeriod = 120000;
   const statusOrder = {live:0,offline:1,unknown:2};
-  const listingPreference = 'kickleaf.liveListingEnabled';
   const number = new Intl.NumberFormat('pt-BR');
   const compact = new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1});
 
@@ -36,20 +35,16 @@
     const recent = byId('home-recent'), recentGrid = byId('recent-grid');
     const categories = byId('home-categories'), categoryRows = byId('category-rows');
     const categoryMore = byId('category-more'), categoryStatus = byId('category-status');
-    let query = null;
-    try {
-      if (root.localStorage.getItem(listingPreference) === 'true') query = api.query();
-    } catch (_) { /* Storage can be unavailable on this device. */ }
-    browse.hidden = categories.hidden = !query;
+    const query = api.query();
     const catalogue = [];
     const history = [];
     const sources = new WeakMap();
     let cards = [], group = 0, lastLive = 0, generation = 0, active = false;
     let busy = false, failedGroup = null, selected = null;
     let refreshTimer, historyRefresh = false, highlightPending = false;
-    let banners = [], highlightIndex = 0, highlightRatio = 1;
-    const highlightRatios = new Map();
-    let highlightController, highlightTimer;
+    let banners = [], highlightIndex = 0;
+    const failedPromos = new Set();
+    let highlightTimer;
     const recentCards = new Map();
     let categoryQueue = null, categoryBusy = false, categoryFailed = false, categoryColumn = 0, scrollArmed = false;
     let scrollTop = 0;
@@ -181,7 +176,7 @@
     }
 
     async function goTo(target, anchor = document.activeElement, retrying = false) {
-      if (!query || !active || target < 0) return;
+      if (!active || target < 0) return;
       if (hasGroup(target)) {
         const direction = target < group ? -1 : 0;
         showGroup(target,anchor ? direction : null);
@@ -288,16 +283,6 @@
       }
     }
 
-    function paintHighlightBackdrop(canvas, media, ratio) {
-      const context = canvas.getContext('2d');
-      if (!context || !media.naturalWidth || !media.naturalHeight) return;
-      canvas.width = Math.max(1,Math.round(256 / Math.max(1,ratio)));
-      canvas.height = Math.max(1,Math.round(canvas.width * Math.min(ratio,256)));
-      const scale = Math.max(canvas.width / media.naturalWidth,canvas.height / media.naturalHeight);
-      const width = media.naturalWidth * scale, height = media.naturalHeight * scale;
-      context.drawImage(media,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
-    }
-
     function renderPagination(node, count, current) {
       node.replaceChildren(...Array.from({length:count},(_,index)=>element('span',index===current ? 'is-current' : '')));
     }
@@ -328,22 +313,14 @@
       }
       highlights.hidden = false;
       const frame = element('div','highlight-art');
-      const backdrop = element('canvas','highlight-backdrop');
-      backdrop.setAttribute('aria-hidden','true');
       const media = image();
-      media.onload = () => {
-        if (!active || !frame.isConnected || !media.hasAttribute('src')) return;
-        paintHighlightBackdrop(backdrop,media,highlightRatio);
-        media.hidden = false;
-      };
       media.onerror = () => {
         if (!active || !frame.isConnected) return;
-        highlightRatios.set(item.image,0);
+        failedPromos.add(item.image);
         banners.splice(index,1);
         showHighlight(Math.min(index,banners.length-1));
-        if (!banners.length) void refreshHighlights();
       };
-      frame.append(backdrop,media);
+      frame.append(media,element('div','promo-announcement',item.title));
       slide.replaceChildren(frame);
       mountMedia(frame,()=>setMedia(media,item.image));
       observeMedia(frame);
@@ -352,66 +329,37 @@
       highlightStatus.textContent = `${item.title}. Destaque ${index+1} de ${banners.length}.`;
     }
 
-    function measureHighlight(url, signal) {
-      if (highlightRatios.has(url)) return Promise.resolve(highlightRatios.get(url));
-      return new Promise(resolve=>{
-        const media = image();
-        const finish = ratio => {
-          clearTimeout(timeout);
-          signal.removeEventListener('abort', cancel);
-          media.onload = media.onerror = null;
-          if (!signal.aborted) {
-            if (highlightRatios.size >= 24) highlightRatios.delete(highlightRatios.keys().next().value);
-            highlightRatios.set(url,ratio);
-          }
-          if (!ratio) media.removeAttribute('src');
-          resolve(ratio);
-        };
-        const cancel = () => finish(0);
-        const timeout = setTimeout(cancel,6500);
-        signal.addEventListener('abort',cancel,{once:true});
-        media.onload = () => finish(media.naturalWidth ? media.naturalHeight / media.naturalWidth : 0);
-        media.onerror = cancel;
-        media.src = url;
-      });
+    async function refreshHighlights() {
+      if (!active || highlightPending) return;
+      const ticket = generation;
+      highlightPending = true;
+      let items;
+      try { items = await api.highlights(); }
+      catch (error) { if (error.code !== 'cancelled') items = []; }
+      finally { if (ticket === generation) highlightPending = false; }
+      if (ticket !== generation || !items) return;
+      items = items.filter(item=>!failedPromos.has(item.image));
+      if (JSON.stringify(items) === JSON.stringify(banners)) return;
+      const image = banners[highlightIndex]?.image;
+      banners = items;
+      showHighlight(Math.max(0,banners.findIndex(item=>item.image === image)));
     }
 
-    async function refreshHighlights() {
-      if (!active || !query || highlightPending) return;
-      const ticket = generation;
-      const {signal} = highlightController = new AbortController();
-      highlightPending = true;
-      async function read(source) {
-        try {
-          const items = await source();
-          if (signal.aborted) return [];
-          const measured = await Promise.all(items.map(async item=>({...item,ratio:await measureHighlight(item.image,signal)})));
-          return measured.filter(item=>item.ratio > 0);
-        } catch (_) {
-          return [];
-        }
-      }
-      try {
-        let items = await read(api.highlights);
-        if (signal.aborted) return;
-        if (!items.length) items = await read(api.liveEventHighlights);
-        if (signal.aborted || JSON.stringify(items) === JSON.stringify(banners)) return;
-        const image = banners[highlightIndex]?.image;
-        banners = items;
-        if (banners.length) {
-          highlightRatio = Math.max(...banners.map(banner=>banner.ratio));
-          slide.style.aspectRatio = String(1 / highlightRatio);
-        }
-        showHighlight(Math.max(0,banners.findIndex(item=>item.image === image)));
-      } finally {
-        if (ticket === generation) highlightPending = false;
-      }
+    const events = root.KickEventHome.create({
+      api, section:byId('home-events'), row:byId('events-row'), pagination:byId('events-pagination'),
+      element,image,mountMedia,observeMedia,unmountMedia,setMedia,renderPagination,
+      fallbackFocus:()=> (cards[lastLive] || live).focus()
+    });
+
+    function refreshSections() {
+      void refreshHighlights();
+      void events.refresh();
     }
 
     function portuguese(item) { return /^pt(?:-|$)/i.test(item.language ?? ''); }
 
     async function loadCategory(retrying = false) {
-      if (!active || !query || categoryBusy || categoryMore.hidden || (categoryFailed && !retrying)) return;
+      if (!active || categoryBusy || categoryMore.hidden || (categoryFailed && !retrying)) return;
       const ticket = generation;
       categoryBusy = true;
       categoryFailed = false;
@@ -494,7 +442,7 @@
       if (categoryStatus.textContent === 'Carregando categoria…') categoryStatus.textContent = '';
       retry.removeAttribute('aria-disabled');
       if (status.textContent === 'Carregando mais transmissões…') status.textContent = '';
-      highlightController?.abort();
+      events.suspend();
       api.cancel();
       observer?.disconnect();
       mountedMedia.forEach(clearSources);
@@ -513,11 +461,12 @@
         home.scrollTop = scrollTop;
       }
       selected = null;
-      if (query && !cards.length && failedGroup === null && !query.done) void goTo(0,null);
+      if (!cards.length && failedGroup === null && !query.done) void goTo(0,null);
       void refreshHistory();
-      void refreshHighlights();
+      refreshSections();
       refreshTimer = setInterval(()=>{
         void refreshHistory();
+        void events.refresh();
       },refreshPeriod);
     }
 
@@ -534,7 +483,7 @@
       home.scrollTop = 0;
       start.focus({preventScroll:true});
       void refreshHistory();
-      void refreshHighlights();
+      refreshSections();
     });
     categoryMore.addEventListener('click',()=>void loadCategory(true));
     function armCategoryScroll() { scrollArmed = !categoryBusy; }
@@ -549,14 +498,6 @@
       }
     },{passive:true});
     live.addEventListener('click',()=>{
-      if (!query) {
-        query = api.query();
-        browse.hidden = categories.hidden = false;
-        void refreshHighlights();
-        try { root.localStorage.setItem(listingPreference,'true'); }
-        catch (_) { /* The list stays enabled for this session. */ }
-        void goTo(0,null);
-      }
       (cards[lastLive] || cards[0] || (!retry.hidden ? retry : live)).focus();
     });
     previous.addEventListener('click',()=>void goTo(group-1));
@@ -572,7 +513,7 @@
       const header = [start,live,input,watch];
       const liveRow = cards.length ? cards : retry.hidden ? [] : [retry];
       const rows = [
-        header, highlights.hidden ? [] : [carousel],
+        header, highlights.hidden ? [] : [carousel], events.cards(),
         liveRow, cards.length && !retry.hidden ? [retry] : [], Array.from(recentGrid.children),
         ...Array.from(categoryRows.querySelectorAll('.category-grid'),row=>Array.from(row.children)),
         !categories.hidden && !categoryMore.hidden ? [categoryMore] : []
@@ -586,19 +527,18 @@
         const destination = rows[rowIndex+step];
         const column = destination === liveRow ? Math.max(0,lastLive) : Math.max(0,index);
         const target = destination === header ? live : destination?.[Math.min(column,destination.length-1)];
-        if (target === categoryMore) {
+        if (row === header && (!target || target === categoryMore) && focused === input && code === 40) watch.focus();
+        else if (row === header && (!target || target === categoryMore) && focused === watch && code === 38) input.focus();
+        else if (target === categoryMore) {
           scrollArmed = false;
           categoryColumn = column;
           target.focus();
           void loadCategory();
         } else if (target) target.focus();
-        else if (row === header && !destination) {
-          if (focused === input && code === 40) watch.focus();
-          else if (focused === watch && code === 38) input.focus();
-        }
       } else if (focused === carousel && banners.length > 1) {
         showHighlight((highlightIndex + step + banners.length) % banners.length);
       } else if (row[index+step] && index >= 0) row[index+step].focus();
+      else if (events.cards().includes(focused)) events.advance(step);
       else if (cards.includes(focused)) void goTo(group+step);
       else if (focused === next && step < 0) cards[cards.length-1]?.focus();
       else if (focused === previous && step > 0) cards[0]?.focus();

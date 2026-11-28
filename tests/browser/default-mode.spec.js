@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test');
 const { openSettings } = require('./helpers/controls');
 
 test('abertura sem parâmetros descobre na Kick e inicia vídeo Direct HLS', async ({page}) => {
@@ -19,7 +19,8 @@ test('abertura sem parâmetros descobre na Kick e inicia vídeo Direct HLS', asy
   await expect(page).toHaveURL(/native-hls.html$/);
   await expect(page.locator('#home-start')).toBeFocused();
   await expect(page.locator('#home')).toHaveClass(/discovery-home/);
-  await expect(page.locator('#browse')).toBeHidden();
+  await expect(page.locator('#browse')).toBeVisible();
+  await expect(page.locator('#browse-status')).toHaveText('Nenhuma transmissão ao vivo encontrada.');
   await page.locator('#channel').focus();
   await page.keyboard.press('ArrowDown');await expect(page.locator('#watch')).toBeFocused();
   await page.keyboard.press('ArrowUp');await expect(page.locator('#channel')).toBeFocused();
@@ -32,7 +33,7 @@ test('abertura sem parâmetros descobre na Kick e inicia vídeo Direct HLS', asy
   await expect(page.locator('#notice')).toBeHidden();
   await expect(page.locator('#native-playback')).toHaveAttribute('data-view-mode','fullscreen');
   await expect(page.locator('#chat-panel')).toBeHidden();
-  expect(listing).toEqual([]);
+  expect(listing).toHaveLength(1);
   expect(logs.some(line=>line.includes('mode_selected')&&line.includes('direct-hls'))).toBe(true);
   await page.keyboard.press('Enter');await openSettings(page);
   await page.locator('#official-player').click();

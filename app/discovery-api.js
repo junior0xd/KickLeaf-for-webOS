@@ -128,21 +128,12 @@
   function parseHighlights(html) {
     const template = root.document.createElement('template');
     template.innerHTML = html;
-    const nodes = template.content.querySelectorAll(
-      'main [style*="/api/event-banner-media/file/"], main section img[src^="https://content.kick.com/public/events/banners/"]');
+    const nodes = template.content.querySelectorAll('main [style*="/api/event-banner-media/file/"]');
     const items = [], seen = new Set();
     for (const node of nodes) {
-      let image, title;
-      if (node.tagName === 'IMG') {
-        const section = node.closest('section');
-        image = imageURL(node.getAttribute('src'));
-        title = text(node.getAttribute('alt'),160);
-        if (!title || !Array.from(section.querySelectorAll('h2')).some(h=>text(h.textContent,160) === title)) continue;
-      } else {
-        const background = /background-image\s*:\s*url\(\s*(["'])(.*?)\1\s*\)/i.exec(node.getAttribute('style'));
-        image = cmsBanner(background?.[2]);
-        title = text(node.querySelector('[aria-label="Announcement"], [aria-label="Event"]')?.textContent,160);
-      }
+      const background = /background-image\s*:\s*url\(\s*(["'])(.*?)\1\s*\)/i.exec(node.getAttribute('style'));
+      const image = cmsBanner(background?.[2]);
+      const title = text(node.querySelector('[aria-label="Announcement"], [aria-label="Event"]')?.textContent,160);
       if (!image || !title || seen.has(image)) continue;
       seen.add(image);
       items.push({image,title});
@@ -156,12 +147,17 @@
     const seen = new Set(), items = [];
     for (const event of rows) {
       if (event?.phase !== 'live' || event.is_draft !== false) continue;
-      const image = imageURL(event.assets?.banner);
+      const image = event.assets?.promo_banner;
+      const validImage = typeof image === 'string' &&
+        /^https:\/\/content\.kick\.com\/public\/events\/promo\/banners\/[a-f0-9-]{36}\.(?:png|jpe?g|webp)$/i.test(image);
+      const key = id(event.id);
       const title = text(event.translated_title,160) ?? text(event.title,160);
-      if (!image || !title || seen.has(image)) continue;
-      seen.add(image);
-      items.push({image,title});
-      if (items.length === 2) break;
+      if (!validImage || key === null || !title || seen.has(key)) continue;
+      seen.add(key);
+      items.push({id:key,image,title,viewers:integer(event.view_count),
+        description:text(event.translated_description,600) ?? text(event.description,600),
+        category:text(event.category?.name,100), start:timestamp(event.start_time), end:timestamp(event.end_time)});
+      if (items.length === 5) break;
     }
     return items;
   }

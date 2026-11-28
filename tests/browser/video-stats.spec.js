@@ -1,5 +1,5 @@
 const { action } = require('./helpers/controls');
-const {test,expect}=require('@playwright/test');
+const {test,expect}=require('./helpers/test');
 const API='https://kick.com/api/v2/channels/';
 const MASTER='https://test.playback.live-video.net/master.m3u8?token=PRIVATE_TEST';
 const MANIFEST='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6200000,RESOLUTION=1920x1080,FRAME-RATE=60,CODECS="avc1.640028,mp4a.40.2"\n1080.m3u8\n';

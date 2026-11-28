@@ -1,10 +1,10 @@
 # Descoberta na tela inicial
 
-A tela inicial OLED Premium permite acesso direto por slug ou URL e registra até cinco canais cuja reprodução foi resolvida na sessão. Quando a descoberta está habilitada, a listagem geral mantém grupos de até cinco transmissões e restaura a posição ao retornar do player. A descoberta também oferece destaques e fileiras de categorias.
+A tela inicial OLED Premium permite acesso direto por slug ou URL e registra até cinco canais cuja reprodução foi resolvida na sessão. A listagem geral mantém grupos de até cinco transmissões e restaura a posição ao retornar do player. A inicial também exibe promoções, eventos ativos e fileiras de categorias.
 
-Em uma instalação nova, selecione **Ao vivo** com o controle remoto para ativar a listagem. A escolha fica salva no aplicativo e a lista é carregada nas próximas aberturas, sem parâmetros de lançamento. Se a consulta falhar, a inicial mantém o acesso pelo cabeçalho e oferece nova tentativa da listagem.
+A v0.3.4 inicia as consultas de descoberta automaticamente. **Ao vivo** leva o foco para a listagem. Em caso de falha da listagem, a inicial mantém o acesso pelo cabeçalho e oferece nova tentativa.
 
-A seção 1.4 dos Termos da Kick estabelece restrições a acesso automatizado e a meios de acesso não autorizados. A aprovação da interface do KickLeaf é uma decisão do projeto. Uma resposta bem-sucedida da interface interna não estabelece autorização da Kick. A habilitação inicial continua explícita e seu uso depende das condições aplicáveis. [Termos da Kick](https://kick.com/terms-of-service)
+A seção 1.4 dos Termos da Kick estabelece restrições a acesso automatizado e a meios de acesso não autorizados. As interfaces observadas são utilizadas pelo site oficial e a autorização da Kick para acesso por terceiros permanece sem confirmação. [Termos da Kick](https://kick.com/terms-of-service)
 
 ## Adaptador
 
@@ -45,27 +45,27 @@ Na v0.3.2, o histórico guardava apenas slug e nome e montava um card compacto s
 
 A ordem é ao vivo, offline e status indisponível, com o último acesso primeiro dentro de cada grupo. Uma atualização conserva o foco no mesmo slug. O histórico continua em memória durante a sessão. A inicial verifica os estados ao abrir, ao voltar do player e a cada 120 s enquanto estiver visível. Ausências e falhas ficam em cache por 60 s. O player e a aba oculta suspendem a atualização e cancelam consultas pendentes. O ensaio anterior validou perfil ao vivo, perfil offline e canal inexistente na LG C3.
 
-## Origem do fallback de eventos
+## Promoções da página inicial
 
-O registro anterior observou HTTP 403 ao tentar ler o HTML e verificou que a resposta de `/api/v1/livestreams` continha apenas lives e paginação. Uma nova captura de rede em um perfil limpo do Chromium identificou a origem separada usada pela página oficial. Depois da hidratação, a página solicita a coleção em destaque e as listas de eventos por estado. O fallback do KickLeaf usa uma consulta à lista ao vivo. A listagem geral de lives é insuficiente para obter eventos. A causa exata do 403 histórico permanece indeterminada. [Página de eventos](https://kick.com/events) · [Guia oficial](https://help.kick.com/en/articles/17574493-kick-events-a-viewer-s-guide)
+A faixa promocional é obtida do HTML anônimo de `GET https://kick.com/`. O adaptador reconhece estruturas de anúncio dentro de `main` com imagem em `cms.kick.com/api/event-banner-media/file/` e texto de anúncio fornecido pela Kick. A leitura em um `template` inerte permite extrair os dados sem executar scripts do site. A classificação usa a marcação e a origem da mídia, sem depender de nomes ou IDs de campanhas.
 
-A rota observada é `GET https://web.kick.com/api/v1/events/browse?status=live&cursor=&display_language=pt`. A resposta contém `data.events[]` e `data.next_cursor`. O app aceita até dois eventos na ordem recebida com `phase: "live"`, `is_draft: false`, título e imagem oficial em `assets.banner`. O título traduzido tem preferência quando disponível.
+A faixa tem altura compacta e ocupa a largura útil logo abaixo do cabeçalho. Exibe o texto da campanha sem ações promocionais. Quando há mais de uma campanha, alterna a cada dez segundos enquanto visível e aceita as setas laterais. Banners editoriais de eventos presentes na inicial oficial ficam fora dessa faixa. Falhas ou ausência de campanhas válidas ocultam a faixa, e a área de eventos segue seu próprio fluxo. [Inicial da Kick](https://kick.com/)
 
-A sessão anônima no computador e o Chromium do IPK de teste na LG C3 retornaram HTTP 200 sem credenciais, cookies, bearer, cabeçalhos simulados ou execução de desafios. Uma página hospedada em outra origem tem seu próprio cenário de CORS. A ativação acompanha a escolha existente **Ao vivo**. O catálogo de eventos editoriais continua ausente do índice de rotas documentadas do Kick Dev. A seção 1.4 dos Termos da Kick restringe acesso automatizado e por meios não autorizados. A autorização do provedor para distribuição dessa integração por terceiros permanece sem confirmação. [Índice do Kick Dev](https://docs.kick.com/llms.txt) · [Termos da Kick, seção 1.4](https://kick.com/terms-of-service)
+## Eventos ativos
 
-## Destaques da inicial oficial
+A lista anônima de eventos usa `GET https://web.kick.com/api/v1/events/browse?status=live&cursor=&display_language=pt`. O adaptador aceita até cinco eventos com `phase: "live"`, `is_draft: false`, título e arte promocional válida. Preserva a ordem da resposta. Em uma amostra de 20 itens, a ordem veio por audiência decrescente. O site trabalha também com `collection=featured` para destaques editoriais. Essa coleção e a lista geral atendem a posições distintas na página oficial. [Eventos da Kick](https://kick.com/events)
 
-A fonte principal dos Destaques são os blocos promocionais entregues em `GET https://kick.com/`. A captura anônima no Chromium em português registrou os dois exemplos no HTML inicial. O material do GTA VI aparece em `background-image` de um bloco de anúncio, com título em `aria-label="Announcement"` e imagem em `cms.kick.com/api/event-banner-media/file/`. O PGL aparece em uma seção editorial com título, imagem original em `content.kick.com/public/events/banners/` e dados do evento incorporados à hidratação do Next.js. As requisições feitas depois da navegação também incluíram transmissões em destaque, mas a captura não identificou uma chamada JSON de calendário ou promoção necessária para obter esses dois banners. Na captura da versão oficial para TV em `webos.kick.com`, esses banners não estavam presentes. [Inicial oficial da Kick](https://kick.com/) · [Inicial oficial para TV](https://webos.kick.com/)
+| Informação | Uso |
+| --- | --- |
+| Título e descrição | Campos da lista, com preferência pela tradução. A descrição visível ocupa até três linhas. |
+| Audiência | Usa `view_count` da lista. Em dois controles, o valor coincidiu com a soma de `livestream.view_count` em `/api/v1/events/{id}/streams`. O app omite a audiência quando ela está ausente. |
+| Status e período | O selo **Ao vivo** vem de `phase`. `start_time` e `end_time` informam o período. Se só o início estiver disponível, o card mostra “Desde”. |
+| Categoria e canais | `category.name` aparece quando presente. A lista indica organizador e quantidade de lives. Os detalhes e a rota de streams retornam os canais associados. A tela inicial dispensa essas consultas adicionais. |
+| Arte | `assets.promo_banner` entrega originais que mediram 1920 × 1080 na amostra. A Kick usa o CDN para gerar variantes WebP de 800 × 450 e 1600 × 900. O app pede 800 px quando essa largura atende ao card, ou 1600 px nos demais casos. |
 
-O pacote lê o HTML em um elemento `template` inerte, sem anexar o documento à interface nem executar scripts. Extrai apenas os nós correspondentes dentro de `main`, valida origem e caminho de cada imagem, elimina duplicatas e aceita até seis destaques. Mudanças na marcação podem deixar a seção indisponível. A requisição é anônima e tem limite de 1 MiB decodificado, cache de 15 minutos e nova verificação ao entrar ou retornar à inicial após a validade. Recusas explícitas encerram as tentativas nesta sessão. A integração continua vinculada à descoberta **Ao vivo**. A autorização da Kick para distribuição do acesso por terceiros permanece sem confirmação. [Termos da Kick](https://kick.com/terms-of-service)
+A paginação usa dois cards uniformes por vez. Quando há cinco eventos, a última página mostra o quarto e o quinto juntos. O controle percorre os cards com as setas e muda de página ao alcançar a borda. A imagem nítida mantém sua proporção e fica à direita. A própria imagem também preenche o fundo por meio de um canvas de baixa resolução. Um gradiente horizontal dá contraste aos metadados sobrepostos. Apenas as imagens da página visível são solicitadas.
 
-O carrossel monta um banner por vez. Antes da exibição, o navegador mede as proporções das imagens aceitas e reserva a altura da mais alta na largura útil. Cada imagem original é centralizada nessa área e mantém a proporção. Atrás dela, o navegador usa a mesma imagem para desenhar um fundo em canvas de baixa resolução uma vez por carregamento do slide. O fundo cobre a área e recebe desfoque e escurecimento estáticos. Os títulos são anunciados somente por tecnologia assistiva. A seta para baixo entra no carrossel, as setas laterais alternam os destaques e o próximo passo para baixo retorna à navegação de lives. Os indicadores mostram a posição atual. Com dois ou mais destaques, o carrossel avança a cada dez segundos enquanto estiver visível. As setas laterais continuam disponíveis e reiniciam a contagem. Uma resposta vazia, erro de acesso ou ausência de imagens utilizáveis na inicial aciona o fallback. Uma única página de `/api/v1/events/browse?status=live&cursor=&display_language=pt` fornece até dois banners de eventos ativos, com cache de cinco minutos para respostas válidas. Se essa consulta falhar ou nenhum banner puder ser exibido, a seção fica oculta.
-
-No primeiro ensaio do carrossel na LG C3, o Inspector registrou um GET HTTP 200 da inicial com 60.466 B na rodada observada. Os banners publicados de 2872 × 240 e 1620 × 328 foram exibidos com cerca de 1803 px de largura e altura proporcional. A primeira imagem veio do cache, e a segunda registrou 861.726 B ao avançar. O retorno ao primeiro banner preservou o foco, e as setas verticais continuaram até a listagem e a fileira de categoria.
-
-No ensaio atualizado, a área de imagem permaneceu em 365 px e o carrossel inteiro em 444 px nos dois destaques na LG C3. Com a consulta à inicial bloqueada pelo Inspector para simular uma falha, a rota de eventos respondeu HTTP 200 e a TV exibiu o banner de um evento ativo.
-
-No teste com fundo desfocado, GTA VI e CS2 mantiveram 365 px de área de imagem e 403 px no carrossel completo. O fundo de cada slide foi desenhado em um canvas de 256 × 52 a partir da imagem carregada. A captura registrou um GET do HTML e apenas um recurso de imagem por banner.
+No protótipo aprovado na LG C3, a faixa promocional mediu 111 px e os cards de eventos mediram 288 px. As miniaturas da primeira fileira de lives permaneceram visíveis no viewport de 1920 × 1080. As imagens dos eventos foram decodificadas em 1600 × 900. Em testes com bloqueio isolado de cada fonte, a outra seção e a listagem de lives continuaram disponíveis.
 
 ## Categorias
 
@@ -78,7 +78,8 @@ A primeira fileira começa ao avançar verticalmente até **Explorar categorias*
 | Operação | Limite do cliente |
 | --- | --- |
 | Histórico | Até cinco GETs de perfil por atualização, em sequência e somente para observações vencidas. Uma entrada recém-reproduzida ou confirmada pela listagem pode dispensar a consulta. |
-| Destaques | Um GET da página inicial ao entrar ou retornar após o cache de 15 minutos. Até seis imagens para medir o carrossel. Em caso de fallback, um GET de eventos, com cache de cinco minutos e até duas imagens. |
+| Promoções | Um GET da página inicial ao abrir ou voltar após o cache de 15 minutos. O HTML é limitado a 1 MiB decodificado. As imagens carregam conforme a faixa é exibida. |
+| Eventos | Um GET independente da lista ao vivo. Respostas válidas ficam em cache por cinco minutos. A atualização em primeiro plano é verificada no ciclo de dois minutos. Até duas imagens montadas por página. |
 | Categorias | Um GET de 24 lives em português ao iniciar a exploração e até um GET de quatro lives por fileira que precise de complemento. Até oito imagens por fileira, carregadas ao entrar na área visível. |
 | Durante a reprodução | Consultas da inicial ficam suspensas. O player continua com seu fluxo próprio de reprodução e chat. |
 

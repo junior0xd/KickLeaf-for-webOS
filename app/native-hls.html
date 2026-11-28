@@ -22,15 +22,19 @@
       <button id="watch" type="submit">Assistir</button>
       <p id="message" role="status" aria-live="polite"></p>
     </form>
-    <section id="home-highlights" aria-labelledby="highlights-title" hidden>
-      <h2 id="highlights-title">Destaques</h2>
-      <div id="highlights-carousel" tabindex="0" role="group" aria-roledescription="carrossel" aria-labelledby="highlights-title">
+    <section id="home-highlights" aria-label="Promoções da Kick" hidden>
+      <div id="highlights-carousel" tabindex="0" role="group" aria-roledescription="carrossel" aria-label="Campanhas promocionais">
         <div id="highlight-slide"></div>
         <div id="highlight-pagination" class="home-pagination" aria-hidden="true"></div>
         <p id="highlight-status" class="highlight-status" role="status"></p>
       </div>
     </section>
-    <section id="browse" aria-labelledby="browse-title" hidden>
+    <section id="home-events" aria-labelledby="events-title" hidden>
+      <h2 id="events-title">Eventos ativos</h2>
+      <div id="events-row" role="group" aria-roledescription="carrossel" aria-label="Eventos ativos"></div>
+      <div id="events-pagination" class="home-pagination" role="img"></div>
+    </section>
+    <section id="browse" aria-labelledby="browse-title">
       <div class="browse-heading">
         <h1 id="browse-title">Transmissões ao vivo</h1>
         <div id="browse-position" hidden>
@@ -49,7 +53,7 @@
       <h2 id="recent-title">Canais acessados anteriormente</h2>
       <div id="recent-grid"></div>
     </section>
-    <div id="home-categories" hidden>
+    <div id="home-categories">
       <div id="category-rows"></div>
       <p id="category-status" role="status"></p>
       <button id="category-more" type="button">Explorar categorias</button>
@@ -172,6 +176,7 @@
   <script src="hls-manifest.js"></script>
   <script src="kick-http.js"></script>
   <script src="discovery-api.js"></script>
+  <script src="event-home.js"></script>
   <script src="discovery-home.js"></script>
   <script src="direct-api.js"></script>
   <script src="video-stats.js"></script>

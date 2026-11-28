@@ -1,5 +1,5 @@
 const { action } = require('./helpers/controls');
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test');
 const TOKEN = 'local-test-' + 'x'.repeat(32);
 const BASE = 'http://127.0.0.1:8766';
 const MASTER = 'https://test.playback.live-video.net/master.m3u8?token=FAKE_TOKEN';
