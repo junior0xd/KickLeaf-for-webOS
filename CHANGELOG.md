@@ -2,6 +2,17 @@
 
 Os resultados abaixo pertencem às versões, aos dispositivos e aos cenários descritos. Os [relatórios experimentais sanitizados](experiments/reports/README.md) guardam os hashes dos originais e incluem resultados negativos. Os pacotes experimentais 0.3.x citados nesses relatórios têm identidades próprias. Os documentos completos anteriores à consolidação permanecem disponíveis na árvore da tag `v0.2.8`.
 
+## v0.3.3
+
+- Atualiza o ícone do launcher com a arte centralizada e configura o fundo `#10181A` no manifesto.
+- Adiciona Destaques da inicial da Kick com rotação a cada dez segundos, navegação lateral, altura fixa e fundo desfocado. Eventos ativos servem de fallback.
+- Substitui o rótulo de grupo das lives por pontos de paginação, mostra o estado dos canais recentes e carrega categorias em português sob demanda, com quatro colunas. [Descoberta](docs/DESCOBERTA.md)
+
+### Release Notes
+
+- Updated the webOS launcher icon and added a Highlights carousel that rotates every ten seconds. The remote can still switch banners manually.
+- Added pagination dots to the live listing, live status to recently opened channels, and on-demand rows of Portuguese-language streams by category.
+
 ## v0.3.2
 
 - Consolida a tela inicial OLED Premium como entrada padrão, com abertura por slug ou URL no cabeçalho e retorno ao foco anterior. A opção **Ao vivo** habilita a listagem experimental e salva a escolha, sem parâmetro de lançamento.

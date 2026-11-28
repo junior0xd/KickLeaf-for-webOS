@@ -322,7 +322,7 @@
       if (stream && stream.showViewerCount !== null) audienceAllowed = stream.showViewerCount;
       metadata = data;
       streamInfo.update(window.KickDiscovery.cardInfo(stream));
-      if (newSelection) homeUI.recordChannel(channel, stream && stream.name);
+      if (newSelection) homeUI.recordChannel(channel, stream);
       play('auto', newSelection);
       if (video) syncLayout();
     } catch (error) {

@@ -164,3 +164,50 @@ test('transporte comum classifica HTTP, JSON inválido, timeout e falha de rede'
   operation=(_url,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
   await assert.rejects(get(),{code:'timeout'});
 });
+
+test('histórico reaproveita observação recente e diferencia perfil offline, erro e nova live',async()=>{
+  let clock=1000;
+  const calls=[];
+  const api=create({now:()=>clock,request:async url=>{
+    calls.push(new URL(url).pathname);
+    if(url.endsWith('/ausente')) throw Object.assign(new Error('not found'),{code:'http_404'});
+    const slug=url.split('/').at(-1);
+    return {id:42,slug,user:{username:'Canal '+slug},livestream:slug==='offline' ? null :
+      {id:42,is_live:true,session_title:'Título atual',viewer_count:123,categories:[{id:7,name:'IRL'}]}};
+  }});
+  const observed=normalize(entry('recente'),null,clock);
+  assert.equal(await api.channelStatus('recente',observed),observed);
+  assert.equal(calls.length,0);
+  clock+=60000;
+  const online=await api.channelStatus('recente',observed);
+  assert.equal(online.state,'live');
+  assert.equal(online.title,'Título atual');
+  assert.equal(online.category,'IRL');
+  assert.equal(online.showViewerCount,null);
+  assert.equal(online.thumbnail.src,'https://web.kick.com/api/v1/channels/42/thumbnail.jpeg?height=360');
+  assert.equal((await api.channelStatus('offline')).state,'offline');
+  assert.equal((await api.channelStatus('ausente')).state,'unknown');
+  assert.equal((await api.channelStatus('ausente')).state,'unknown');
+  assert.equal(calls.length,3);
+});
+
+test('limite da página inicial respeita Retry-After e preserva a listagem e os perfis',async()=>{
+  let clock=1000;
+  const requests=[];
+  const api=create({now:()=>clock,request:async url=>{
+    const {pathname,origin}=new URL(url);
+    requests.push(pathname);
+    if(pathname==='/') throw Object.assign(new Error('limit'),{code:'http_429',retryAfter:'905'});
+    return origin==='https://kick.com' ? {slug:'canal',livestream:null} : response([]);
+  }});
+  assert.deepEqual(await api.highlights(),[]);
+  await api.query().next();
+  assert.equal((await api.channelStatus('canal')).state,'offline');
+  assert.equal(requests.length,3);
+  clock+=900000;
+  await assert.rejects(api.highlights(),{code:'http_429'});
+  assert.equal(requests.length,3);
+  clock+=5000;
+  assert.deepEqual(await api.highlights(),[]);
+  assert.equal(requests.length,4);
+});

@@ -1,11 +1,12 @@
 {
   "id": "com.kickleaf.client",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "vendor": "KickLeaf independente",
   "type": "web",
   "main": "native-hls.html",
   "title": "KickLeaf",
   "icon": "icon.png",
+  "iconColor": "#10181A",
   "largeIcon": "largeIcon.png",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true,
