@@ -85,3 +85,13 @@ npm test
 ```
 
 The suite runs unit, chat, and browser tests. For on-device testing and tests for the optional backend, see the [test guide in Portuguese](docs/TESTES.md).
+
+### Manual telemetry capture
+
+With KickLeaf closed on the TV and the IPK from your checkout installed, run this command from the project root. Wait for the prompt before opening the app with the remote.
+
+```bash
+node scripts/collect-tv.cjs --device=lgc3 --length=10
+```
+
+Capture starts when video playback advances and saves its results under `coletas/`. [Step-by-step guide and command-line options in Portuguese](scripts/collector/README.md)

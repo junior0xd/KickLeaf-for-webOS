@@ -85,3 +85,13 @@ npm test
 ```
 
 A suíte roda testes unitários, de chat e de navegador. Para o roteiro na TV e os testes do backend opcional, consulte o [guia de testes](docs/TESTES.md).
+
+### Coleta manual de telemetria
+
+Com o KickLeaf fechado na TV e o mesmo IPK do checkout instalado, execute na raiz do projeto e aguarde a instrução para abrir o app com o controle remoto.
+
+```bash
+node scripts/collect-tv.cjs --device=lgc3 --length=10
+```
+
+O coletor começa a medir quando o vídeo avança e grava o resultado em `coletas/`. [Passo a passo e lista de parâmetros](scripts/collector/README.md)
