@@ -1,5 +1,6 @@
 (function (root) {
   'use strict';
+  const pageSize = 2;
   const numbers = new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1});
   const date = new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 
@@ -10,10 +11,9 @@
     return end && end >= start ? date.formatRange(start,end) : `Desde ${date.format(start)}`;
   }
 
-  function create({api,section,row,pagination,element,image,mountMedia,observeMedia,unmountMedia,setMedia,renderPagination,fallbackFocus}) {
-    let items = [], page = 0, revision = 0, pending = false;
-    const failedMedia = new Set();
-    const pageCount = () => Math.ceil(items.length/2);
+  function create({section,row,pagination,element,image,mountMedia,observeMedia,unmountMedia,setMedia,renderPagination,fallbackFocus}) {
+    let items = [], page = 0, source = null, expired = false;
+    const pageCount = () => Math.ceil(items.length/pageSize);
     const cards = () => section.hidden ? [] : Array.from(row.children);
 
     function card(item) {
@@ -37,14 +37,13 @@
       };
       art.onerror = () => {
         if (!node.isConnected || !art.hasAttribute('src')) return;
-        failedMedia.add(item.image);
         items = items.filter(event=>event.id !== item.id);
         render();
       };
       const details = element('div','event-details');
       const metrics = element('div','event-metrics');
-      metrics.append(element('span','event-live','Ao vivo'));
-      if (item.viewers !== null) metrics.append(element('span',null,`${numbers.format(item.viewers)} espectadores`));
+      metrics.append(element('span',expired ? null : 'event-live',expired ? 'Status não atualizado' : 'Ao vivo'));
+      if (!expired && item.viewers !== null) metrics.append(element('span',null,`${numbers.format(item.viewers)} espectadores`));
       details.append(metrics,element('h3','event-title',item.title));
       if (item.description) details.append(element('p','event-description',item.description));
       const when = period(item);
@@ -70,8 +69,8 @@
       unmountMedia(row);
       section.hidden = !items.length;
       page = Math.max(0,Math.min(page,pageCount()-1));
-      const first = Math.min(page*2,Math.max(0,items.length-2));
-      const visible = items.slice(first,first+2).map(card);
+      const first = page * pageSize;
+      const visible = items.slice(first,first+pageSize).map(card);
       row.replaceChildren(...visible);
       visible.forEach(observeMedia);
       pagination.hidden = pageCount() < 2;
@@ -85,29 +84,23 @@
       }
     }
 
-    async function refresh() {
-      if (pending) return;
-      pending = true;
-      const ticket = revision;
-      let result;
-      try { result = await api.liveEventHighlights(); }
-      catch (error) { if (error.code !== 'cancelled') result = []; }
-      finally { if (ticket === revision) pending = false; }
-      if (ticket !== revision || !result) return;
-      result = result.filter(item=>!failedMedia.has(item.image));
-      if (JSON.stringify(result) === JSON.stringify(items)) return;
+    function update(result, stale) {
+      if (result === source && stale === expired) return;
+      source = result;
+      const changedStatus = stale !== expired;
+      expired = stale;
+      if (!changedStatus && JSON.stringify(result) === JSON.stringify(items)) return;
       items = result;
       render();
     }
 
     return {
-      cards,refresh,
-      suspend:()=>{ revision++; pending = false; },
+      cards,update,
       advance:step=>{
         const target = page+step;
         if (target < 0 || target >= pageCount()) return;
         page = target;
-        render(step > 0 ? 0 : 1);
+        render(step > 0 ? 0 : pageSize-1);
       }
     };
   }

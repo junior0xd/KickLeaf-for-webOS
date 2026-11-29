@@ -9,8 +9,23 @@
   var home = document.getElementById('home');
   var input = document.getElementById('channel');
   var watch = document.getElementById('watch');
-  var discovery = window.KickDiscovery.create();
+  var discovery = window.KickDiscoveryManager.create();
   var homeUI = window.KickDiscoveryHome.create({api: discovery, home: home, input: input, watch: watch, open: open});
+  var preferences = window.KickDiscoveryPreferences.create({
+    onChange: function (value) {
+      if (discovery.setPreferences(value)) homeUI.resetCategories();
+    },
+    onSystemLocale: function (locale) {
+      if (discovery.setHomeLocale(locale)) homeUI.updateLiveLanguage();
+    }
+  });
+  window.KickDiscoveryDiagnostics = {
+    snapshot: function () {
+      return Object.assign(discovery.diagnostics(), {
+        preferences: preferences.diagnostics(), home: homeUI.snapshot(), boot: performance.timeOrigin
+      });
+    }
+  };
   var embed = window.createKickPlayer(showHome);
   var exitPending = false;
   if (mode === 'iframe' && launchQuery.has('channel')) {
@@ -322,7 +337,6 @@
       if (stream && stream.showViewerCount !== null) audienceAllowed = stream.showViewerCount;
       metadata = data;
       streamInfo.update(window.KickDiscovery.cardInfo(stream));
-      if (newSelection) homeUI.recordChannel(channel, stream);
       play('auto', newSelection);
       if (video) syncLayout();
     } catch (error) {
@@ -427,6 +441,7 @@
     }
   });
   window.addEventListener('pagehide', function () {
+    preferences.dispose();
     streamInfo.hide();
     embed.close();
     homeUI.suspend();
@@ -438,7 +453,10 @@
         embed.close();
         showHome('Reprodução encerrada ao sair do aplicativo.');
       }
-    } else homeUI.resume(true);
+    } else {
+      preferences.resume();
+      homeUI.resume(true);
+    }
   });
   window.KickNativeDiagnostics = { snapshot: snapshot };
   log('mode_selected', { mode: mode, origin: window.location.origin, protocol: window.location.protocol });

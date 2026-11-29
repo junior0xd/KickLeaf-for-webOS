@@ -1,15 +1,9 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {create,normalize,merge,cardInfo,limits} = require('../app/discovery-api');
+const {create,normalize,merge,cardInfo} = require('../app/discovery-api');
 
 const entry = (slug,id=slug) => ({id,channel:{id:2,slug,username:'Nome '+slug}});
 const response = (items,cursor=null) => ({data:{livestreams:items,pagination:{next_cursor:cursor}}});
-const deferred = () => {
-  let resolve;
-  const promise = new Promise(done=>{resolve=done;});
-  return {promise,resolve};
-};
-
 test('normaliza dados incompletos, variantes permitidas, contagem zero e horários',()=>{
   const item=normalize({...entry('Canal'),viewer_count:0,show_view_count:false,
     start_time:'2026-11-23 20:00:00',category:{id:15,name:'Conversas'},
@@ -55,73 +49,20 @@ test('aceita alturas observadas somente na rota oficial de thumbnails da listage
   assert.deepEqual(item.thumbnail.variants,[{width:640,url:small},{width:1280,url:source}]);
 });
 
-test('página seguinte usa after opaco, deduplica e encerra cursor repetido',async()=>{
+test('dirige a lista ao filtro exato e preserva o cursor opaco',async()=>{
   const urls=[];
   const api=create({request:async url=>{
     urls.push(new URL(url));
-    return urls.length===1 ? response([entry('a'),entry('b')],'a+/=')
-      : response([entry('a'),entry('c','b'),entry('d')],'a+/=');
+    return response([{...entry('canal'),language:'en-IN'}],urls.length === 1 ? 'a+/=' : null);
   }});
-  const query=api.query({displayLanguage:'en',language:'pt',categoryId:15});
-  assert.equal((await query.next()).items.length,2);
-  const page=await query.next();
-  assert.deepEqual(page.items.map(item=>item.slug),['d']);
-  assert.equal(page.issue,'pagination_stalled');
-  assert.equal(page.done,true);
+  const first=await api.page({language:'en-in'});
+  await api.page({language:'en-IN',cursor:first.cursor});
+  assert.deepEqual(Object.fromEntries(urls[0].searchParams),
+    {limit:'24',sort:'viewer_count_desc',display_language:'pt',language:'en-IN'});
   assert.equal(urls[1].searchParams.get('after'),'a+/=');
   assert.equal(urls[1].searchParams.has('cursor'),false);
-  assert.deepEqual(Object.fromEntries(urls[0].searchParams),
-    {limit:'24',sort:'viewer_count_desc',display_language:'en',language:'pt',category_id:'15'});
-});
-
-test('página idêntica com cursor novo encerra a paginação',async()=>{
-  let n=0;
-  const api=create({request:async()=>response([entry('a')],String(++n))});
-  const query=api.query();
-  await query.next();
-  assert.deepEqual(await query.next(),{items:[],done:true,issue:'pagination_stalled'});
-});
-
-test('deduplica concorrência, reutiliza cache por filtros e expira páginas e canais',async()=>{
-  let n=0, clock=0;
-  const req=deferred();
-  const api=create({now:()=>clock,request:async()=>{n++;return req.promise;}});
-  const a=api.query(), b=api.query();
-  const pending=a.next();
-  assert.equal(a.next(),pending);
-  const other=b.next();
-  assert.equal(n,1);
-  req.resolve(response([entry('a')]));
-  await Promise.all([pending,other]);
-  await api.query().next();
-  assert.equal(n,1);
-  await api.query({language:'pt'}).next();
-  assert.equal(n,2);
-  assert.equal(api.metadata('a').slug,'a');
-  clock=limits.ttl;
-  assert.equal(api.metadata('a'),null);
-  await api.query().next();
-  assert.equal(n,3);
-});
-
-test('cancelamentos descartam resposta tardia e permitem reiniciar a mesma consulta',async()=>{
-  const old=deferred(), fresh=deferred();
-  const signals=[];
-  const api=create({request:(url,{signal})=>{
-    signals.push(signal);
-    return signals.length===1 ? old.promise : fresh.promise;
-  }});
-  const query=api.query();
-  const before=query.next();
-  api.cancel();
-  const after=query.next();
-  assert.equal(signals[0].aborted,true);
-  fresh.resolve(response([entry('new')]));
-  await after;
-  old.resolve(response([entry('old')]));
-  await assert.rejects(before,{code:'cancelled'});
-  assert.equal(api.metadata('old'),null);
-  assert.equal(api.metadata('new').slug,'new');
+  assert.equal(api.metadata('canal','en-IN').language,'en-IN');
+  assert.equal(api.metadata('canal'),null);
 });
 
 test('erro de contrato, lista vazia e Retry-After não iniciam ciclos de tentativas',async()=>{
@@ -132,13 +73,15 @@ test('erro de contrato, lista vazia e Retry-After não iniciam ciclos de tentati
     if(n===2)throw Object.assign(new Error('limit'),{code:'http_429',retryAfter:'10'});
     return response([]);
   }});
-  await assert.rejects(api.query().next(),{code:'invalid_contract'});
-  await assert.rejects(api.query().next(),{code:'http_429'});
+  await assert.rejects(api.page(),{code:'invalid_contract'});
+  await assert.rejects(api.page(),{code:'http_429'});
   clock=9999;
-  await assert.rejects(api.query().next(),{code:'http_429'});
+  await assert.rejects(api.page(),{code:'http_429'});
   assert.equal(n,2);
   clock=10000;
-  assert.deepEqual(await api.query().next(),{items:[],done:true,issue:null});
+  const page=await api.page();
+  assert.deepEqual(page.items,[]);
+  assert.equal(page.cursor,null);
 });
 
 test('transporte comum classifica HTTP, JSON inválido, timeout e falha de rede',async t=>{
@@ -165,49 +108,22 @@ test('transporte comum classifica HTTP, JSON inválido, timeout e falha de rede'
   await assert.rejects(get(),{code:'timeout'});
 });
 
-test('histórico reaproveita observação recente e diferencia perfil offline, erro e nova live',async()=>{
-  let clock=1000;
-  const calls=[];
-  const api=create({now:()=>clock,request:async url=>{
-    calls.push(new URL(url).pathname);
-    if(url.endsWith('/ausente')) throw Object.assign(new Error('not found'),{code:'http_404'});
-    const slug=url.split('/').at(-1);
-    return {id:42,slug,user:{username:'Canal '+slug},livestream:slug==='offline' ? null :
-      {id:42,is_live:true,session_title:'Título atual',viewer_count:123,categories:[{id:7,name:'IRL'}]}};
-  }});
-  const observed=normalize(entry('recente'),null,clock);
-  assert.equal(await api.channelStatus('recente',observed),observed);
-  assert.equal(calls.length,0);
-  clock+=60000;
-  const online=await api.channelStatus('recente',observed);
-  assert.equal(online.state,'live');
-  assert.equal(online.title,'Título atual');
-  assert.equal(online.category,'IRL');
-  assert.equal(online.showViewerCount,null);
-  assert.equal(online.thumbnail.src,'https://web.kick.com/api/v1/channels/42/thumbnail.jpeg?height=360');
-  assert.equal((await api.channelStatus('offline')).state,'offline');
-  assert.equal((await api.channelStatus('ausente')).state,'unknown');
-  assert.equal((await api.channelStatus('ausente')).state,'unknown');
-  assert.equal(calls.length,3);
-});
-
-test('limite da página inicial respeita Retry-After e preserva a listagem e os perfis',async()=>{
-  let clock=1000;
+test('limite da página de promoções respeita Retry-After sem bloquear o diretório',async()=>{
+  let clock=0;
   const requests=[];
   const api=create({now:()=>clock,request:async url=>{
-    const {pathname,origin}=new URL(url);
+    const {pathname}=new URL(url);
     requests.push(pathname);
     if(pathname==='/') throw Object.assign(new Error('limit'),{code:'http_429',retryAfter:'905'});
-    return origin==='https://kick.com' ? {slug:'canal',livestream:null} : response([]);
+    return response([]);
   }});
-  assert.deepEqual(await api.highlights(),[]);
-  await api.query().next();
-  assert.equal((await api.channelStatus('canal')).state,'offline');
-  assert.equal(requests.length,3);
-  clock+=900000;
+  await assert.rejects(api.highlights(),{code:'http_429'});
+  await api.page();
+  assert.equal(requests.length,2);
+  clock=900000;
+  await assert.rejects(api.highlights(),{code:'http_429'});
+  assert.equal(requests.length,2);
+  clock=905000;
   await assert.rejects(api.highlights(),{code:'http_429'});
   assert.equal(requests.length,3);
-  clock+=5000;
-  assert.deepEqual(await api.highlights(),[]);
-  assert.equal(requests.length,4);
 });

@@ -36,7 +36,7 @@
     </section>
     <section id="browse" aria-labelledby="browse-title">
       <div class="browse-heading">
-        <h1 id="browse-title">Transmissões ao vivo</h1>
+        <h1 id="browse-title">Transmissões</h1>
         <div id="browse-position" hidden>
           <button id="browse-prev" type="button" aria-label="Grupo anterior" hidden>‹</button>
           <div id="browse-pagination" class="home-pagination" role="img"></div>
@@ -48,10 +48,6 @@
       </div>
       <p id="browse-status" role="status" aria-live="polite"></p>
       <button id="browse-retry" type="button" hidden>Tentar novamente</button>
-    </section>
-    <section id="home-recent" aria-labelledby="recent-title" hidden>
-      <h2 id="recent-title">Canais acessados anteriormente</h2>
-      <div id="recent-grid"></div>
     </section>
     <div id="home-categories">
       <div id="category-rows"></div>
@@ -175,7 +171,11 @@
   <script src="native-api.js"></script>
   <script src="hls-manifest.js"></script>
   <script src="kick-http.js"></script>
+  <script src="kick-languages.js"></script>
+  <script src="kick-language.js"></script>
   <script src="discovery-api.js"></script>
+  <script src="discovery-manager.js"></script>
+  <script src="discovery-preferences.js"></script>
   <script src="event-home.js"></script>
   <script src="discovery-home.js"></script>
   <script src="direct-api.js"></script>

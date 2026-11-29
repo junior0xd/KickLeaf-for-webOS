@@ -20,7 +20,7 @@ test('abertura sem parâmetros descobre na Kick e inicia vídeo Direct HLS', asy
   await expect(page.locator('#home-start')).toBeFocused();
   await expect(page.locator('#home')).toHaveClass(/discovery-home/);
   await expect(page.locator('#browse')).toBeVisible();
-  await expect(page.locator('#browse-status')).toHaveText('Nenhuma transmissão ao vivo encontrada.');
+  await expect(page.locator('#browse-status')).toHaveText('Nenhuma transmissão em Inglês encontrada.');
   await page.locator('#channel').focus();
   await page.keyboard.press('ArrowDown');await expect(page.locator('#watch')).toBeFocused();
   await page.keyboard.press('ArrowUp');await expect(page.locator('#channel')).toBeFocused();
@@ -41,7 +41,7 @@ test('abertura sem parâmetros descobre na Kick e inicia vídeo Direct HLS', asy
   await page.keyboard.press('Escape');
   await expect(page.locator('#home')).toBeVisible();
   await expect(page.locator('#watch')).toBeFocused();
-  await expect(page.locator('.recent-card')).toHaveAttribute('data-slug','yetz');
+  await expect(page.locator('#home-recent')).toHaveCount(0);
 });
 
 test('parâmetros vazios usam Direct HLS e modo iframe explícito continua disponível', async ({page}) => {

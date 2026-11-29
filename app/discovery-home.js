@@ -1,7 +1,6 @@
 (function (root) {
   'use strict';
-  const groupSize = 5, categorySize = 4, maxCategories = 8, refreshPeriod = 120000;
-  const statusOrder = {live:0,offline:1,unknown:2};
+  const groupSize = 5;
   const number = new Intl.NumberFormat('pt-BR');
   const compact = new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1});
 
@@ -25,31 +24,26 @@
 
   function create({api,home,input,watch,open}) {
     const byId = id => document.getElementById(id);
-    const start = byId('home-start'), live = byId('home-live');
-    const browse = byId('browse'), grid = byId('browse-grid'), status = byId('browse-status');
+    const start = byId('home-start'), live = byId('home-live'), browseTitle = byId('browse-title');
+    const grid = byId('browse-grid'), status = byId('browse-status');
     const position = byId('browse-position'), browsePagination = byId('browse-pagination'), retry = byId('browse-retry');
     const previous = byId('browse-prev'), next = byId('browse-next');
+    const canRetry = () => !retry.hidden && retry.getAttribute('aria-disabled') !== 'true';
     const highlights = byId('home-highlights'), carousel = byId('highlights-carousel');
     const slide = byId('highlight-slide'), pagination = byId('highlight-pagination');
     const highlightStatus = byId('highlight-status');
-    const recent = byId('home-recent'), recentGrid = byId('recent-grid');
     const categories = byId('home-categories'), categoryRows = byId('category-rows');
     const categoryMore = byId('category-more'), categoryStatus = byId('category-status');
-    const query = api.query();
-    const catalogue = [];
-    const history = [];
     const sources = new WeakMap();
-    let cards = [], group = 0, lastLive = 0, generation = 0, active = false;
-    let busy = false, failedGroup = null, selected = null;
-    let refreshTimer, historyRefresh = false, highlightPending = false;
+    let cards = [], group = 0, lastLive = 0, generation = 0, liveGeneration = 0, active = false;
+    let failure = null, selected = null, renderedItems = null;
+    let stopEvents, sourcePromos = null;
     let banners = [], highlightIndex = 0;
-    const failedPromos = new Set();
     let highlightTimer;
-    const recentCards = new Map();
-    let categoryQueue = null, categoryBusy = false, categoryFailed = false, categoryColumn = 0, scrollArmed = false;
+    let categoryFailed = false, categoryColumn = 0, scrollArmed = false;
     let scrollTop = 0;
     const mountedMedia = new Set();
-    let firstGridMs = null, pages = 0;
+    let firstGridMs = null;
     const started = performance.now();
 
     function setMedia(node, url) {
@@ -94,18 +88,15 @@
       }
     }
 
-    function makeCard(item, recentCard = false) {
-      const button = element('button',recentCard ? 'browse-card recent-card' : 'browse-card');
+    function makeCard(item) {
+      const button = element('button','browse-card');
       button.type = 'button';
       button.dataset.slug = item.slug;
       const name = item.name || item.slug;
       const media = element('span','browse-thumbnail');
       const thumb = image();
-      const isLive = item.state === 'live';
-      button.dataset.state = item.state;
-      const showCount = isLive && item.showViewerCount === true && item.viewers !== null;
-      const state = isLive ? 'Ao vivo' : item.state === 'offline' ? 'Offline' : 'Status indisponível';
-      const badge = element('span','browse-live',showCount ? compact.format(item.viewers) : state);
+      const showCount = item.showViewerCount === true && item.viewers !== null;
+      const badge = element('span','browse-live',showCount ? compact.format(item.viewers) : 'Ao vivo');
       if (showCount) {
         badge.setAttribute('role','img');
         badge.setAttribute('aria-label',`Ao vivo, ${number.format(item.viewers)} ${item.viewers === 1 ? 'espectador' : 'espectadores'}`);
@@ -115,7 +106,7 @@
       avatarFrame.setAttribute('aria-hidden','true');
       const avatar = image();
       avatarFrame.append(avatar);
-      const title = element('span','browse-title',item.title || (recentCard ? '@' + item.slug : name));
+      const title = element('span','browse-title',item.title || name);
       title.title = title.textContent;
       const details = element('span','browse-text');
       details.append(element('span','browse-name',name),title,element('span','browse-category',item.category));
@@ -133,26 +124,34 @@
     }
 
     function updatePosition() {
+      const {items,done} = api.snapshot('live');
       position.hidden = !cards.length;
       previous.hidden = group === 0;
       const nextFocused = document.activeElement === next;
-      next.hidden = !cards.length || (query.done && catalogue.length <= (group+1)*groupSize);
+      next.hidden = !cards.length || (done && items.length <= (group+1)*groupSize);
       if (next.hidden && nextFocused) cards[cards.length-1]?.focus();
-      const count = Math.max(group+1,Math.ceil(catalogue.length/groupSize));
-      browsePagination.setAttribute('aria-label',query.done ?
+      const count = Math.max(group+1,Math.ceil(items.length/groupSize));
+      browsePagination.setAttribute('aria-label',done ?
         `Página ${group+1} de ${count}` : `Página ${group+1}, ${count} disponíveis`);
       renderPagination(browsePagination,count,group);
     }
     function showGroup(target, focusIndex) {
-      if (target !== group || !cards.length) {
+      const {items} = api.snapshot('live');
+      const visible = items.slice(target*groupSize,(target+1)*groupSize);
+      if (target !== group || visible.length !== renderedItems?.length || visible.some((item,i)=>item !== renderedItems[i])) {
+        const previousFocus = cards.includes(document.activeElement) ? document.activeElement.dataset.slug : null;
+        renderedItems = visible;
         const track = element('div','browse-track');
         if (cards.length) track.dataset.enter = target > group ? 'next' : 'previous';
         group = target;
         unmountMedia(grid);
-        cards = catalogue.slice(group*groupSize,(group+1)*groupSize).map(item=>makeCard(item));
+        cards = visible.map(makeCard);
         track.append(...cards);
         grid.replaceChildren(track);
         cards.forEach(observeMedia);
+        if (previousFocus && focusIndex === null) {
+          (cards.find(card=>card.dataset.slug === previousFocus) || cards[0] || live).focus({preventScroll:true});
+        }
         if (firstGridMs === null && cards.length) firstGridMs = Math.round(performance.now()-started);
       }
       updatePosition();
@@ -170,116 +169,46 @@
       return 'Não foi possível carregar as transmissões.';
     }
 
-    function hasGroup(target) {
-      return catalogue.length >= (target+1)*groupSize ||
-        (query.done && catalogue.length > target*groupSize);
+    function hasGroup(target, {items,done}) {
+      return items.length >= (target+1)*groupSize || (done && items.length > target*groupSize);
     }
 
-    async function goTo(target, anchor = document.activeElement, retrying = false) {
+    async function goTo(target, anchor = document.activeElement, retrying = false, refresh = false) {
       if (!active || target < 0) return;
-      if (hasGroup(target)) {
-        const direction = target < group ? -1 : 0;
-        showGroup(target,anchor ? direction : null);
+      const before = api.snapshot('live');
+      if (!before.selection) return;
+      if (!refresh && hasGroup(target,before)) {
+        showGroup(target,anchor ? (target < group ? -1 : 0) : null);
         return;
       }
-      if (query.done || busy) return;
-      if (failedGroup !== null && !retrying) {
+      if (before.pending || (before.done && !refresh)) return;
+      if (failure !== null && !retrying && !refresh) {
         if (anchor) retry.focus();
         return;
       }
 
-      const ticket = generation;
-      failedGroup = null;
-      busy = true;
+      const ticket = liveGeneration;
+      failure = null;
       retry.setAttribute('aria-disabled','true');
-      status.textContent = catalogue.length ? 'Carregando mais transmissões…' : 'Carregando transmissões…';
+      status.textContent = before.items.length ? 'Carregando mais transmissões…' : 'Carregando transmissões…';
       try {
-        let issue = null;
-        while (!hasGroup(target) && !query.done) {
-          const page = await query.next();
-          if (ticket !== generation) return;
-          catalogue.push(...page.items);
-          pages++;
-          issue = page.issue;
-        }
+        const state = await api.ensureLive((target+1)*groupSize,{refresh});
+        if (ticket !== liveGeneration) return;
         const stillFocused = anchor && document.activeElement === anchor;
-        if (hasGroup(target) && (stillFocused || !cards.length)) showGroup(target,stillFocused ? 0 : null);
-        else updatePosition();
+        if (hasGroup(target,state) && (stillFocused || !cards.length)) showGroup(target,stillFocused ? 0 : null);
+        else showGroup(Math.min(group,Math.max(0,Math.ceil(state.items.length/groupSize)-1)),null);
         if (document.activeElement === retry) (cards[lastLive] || live).focus();
         retry.hidden = true;
-        status.textContent = issue ? 'A Kick repetiu os resultados. A paginação foi encerrada.' :
-          catalogue.length ? '' : 'Nenhuma transmissão ao vivo encontrada.';
+        status.textContent = !state.items.length ? `Nenhuma transmissão em ${state.selection.name} encontrada.` :
+          state.issue ? 'A Kick repetiu os resultados. A paginação foi encerrada.' : '';
       } catch (error) {
-        if (ticket !== generation || error.code === 'cancelled') return;
-        failedGroup = target;
-        status.textContent = (catalogue.length ? 'Falha ao carregar mais transmissões. ' : '') + message(error);
+        if (ticket !== liveGeneration || error.code === 'cancelled') return;
+        failure = {target,refresh};
+        status.textContent = (before.items.length ? 'Falha ao carregar mais transmissões. ' : '') + message(error);
         retry.hidden = false;
         if (document.activeElement === next) retry.focus();
       } finally {
-        if (ticket === generation) {
-          busy = false;
-          retry.removeAttribute('aria-disabled');
-        }
-      }
-    }
-
-    function renderHistory() {
-      const focused = document.activeElement?.closest('.recent-card');
-      const sorted = [...history].sort((a,b)=>statusOrder[a.state] - statusOrder[b.state]);
-      for (const [key,{button}] of recentCards) {
-        if (history.some(item=>item.slug === key)) continue;
-        observer?.unobserve(button);
-        mountedMedia.delete(button);
-        clearSources(button);
-        button.remove();
-        recentCards.delete(key);
-      }
-      recent.hidden = !sorted.length;
-      sorted.forEach((item,index)=>{
-        const {obtainedAt,...view} = item;
-        const signature = JSON.stringify(view);
-        let entry = recentCards.get(item.slug);
-        if (entry?.signature !== signature) {
-          const button = makeCard(item,true);
-          if (entry) {
-            observer?.unobserve(entry.button);
-            mountedMedia.delete(entry.button);
-            clearSources(entry.button);
-            entry.button.replaceWith(button);
-          }
-          entry = {button,signature};
-          recentCards.set(item.slug,entry);
-        }
-        if (recentGrid.children[index] !== entry.button) recentGrid.insertBefore(entry.button,recentGrid.children[index] ?? null);
-        if (!entry.observed) {
-          entry.observed = true;
-          observeMedia(entry.button);
-        }
-      });
-      if (focused && document.activeElement !== focused) {
-        recentCards.get(focused.dataset.slug)?.button.focus({preventScroll:true});
-      }
-    }
-
-    async function refreshHistory() {
-      if (historyRefresh || !history.length) return;
-      const ticket = generation;
-      historyRefresh = true;
-      try {
-        for (const item of history) {
-          let current;
-          try { current = await api.channelStatus(item.slug,item); }
-          catch (error) {
-            if (error.code === 'cancelled') return;
-            current = {slug:item.slug,state:'unknown'};
-          }
-          if (ticket !== generation) return;
-          const index = history.indexOf(item);
-          history[index] = {...current,name:current.name ?? item.name,avatar:current.avatar ?? item.avatar};
-        }
-        renderHistory();
-      } finally {
-        if (ticket === generation) historyRefresh = false;
+        if (ticket === liveGeneration) retry.removeAttribute('aria-disabled');
       }
     }
 
@@ -316,7 +245,6 @@
       const media = image();
       media.onerror = () => {
         if (!active || !frame.isConnected) return;
-        failedPromos.add(item.image);
         banners.splice(index,1);
         showHighlight(Math.min(index,banners.length-1));
       };
@@ -330,102 +258,107 @@
     }
 
     async function refreshHighlights() {
-      if (!active || highlightPending) return;
       const ticket = generation;
-      highlightPending = true;
-      let items;
-      try { items = await api.highlights(); }
-      catch (error) { if (error.code !== 'cancelled') items = []; }
-      finally { if (ticket === generation) highlightPending = false; }
-      if (ticket !== generation || !items) return;
-      items = items.filter(item=>!failedPromos.has(item.image));
-      if (JSON.stringify(items) === JSON.stringify(banners)) return;
-      const image = banners[highlightIndex]?.image;
-      banners = items;
-      showHighlight(Math.max(0,banners.findIndex(item=>item.image === image)));
+      try {
+        const items = await api.highlights();
+        if (ticket !== generation || items === sourcePromos) return;
+        sourcePromos = items;
+        if (JSON.stringify(items) === JSON.stringify(banners)) return;
+        const image = banners[highlightIndex]?.image;
+        banners = [...items];
+        showHighlight(Math.max(0,banners.findIndex(item=>item.image === image)));
+      } catch (_) { /* Preserve the rendered snapshot. */ }
     }
 
     const events = root.KickEventHome.create({
-      api, section:byId('home-events'), row:byId('events-row'), pagination:byId('events-pagination'),
+      section:byId('home-events'), row:byId('events-row'), pagination:byId('events-pagination'),
       element,image,mountMedia,observeMedia,unmountMedia,setMedia,renderPagination,
       fallbackFocus:()=> (cards[lastLive] || live).focus()
     });
 
-    function refreshSections() {
-      void refreshHighlights();
-      void events.refresh();
+    function showEvents(state) { events.update(state.items,state.stale); }
+
+    async function refreshEvents() {
+      const ticket = generation;
+      try { await api.events(); }
+      catch (_) { /* The manager retains the last successful snapshot. */ }
+      if (ticket === generation) showEvents(api.snapshot('calendar'));
     }
 
-    function portuguese(item) { return /^pt(?:-|$)/i.test(item.language ?? ''); }
+    function refreshSections() {
+      void refreshHighlights();
+      void refreshEvents();
+    }
 
     async function loadCategory(retrying = false) {
-      if (!active || categoryBusy || categoryMore.hidden || (categoryFailed && !retrying)) return;
+      if (!active || !api.snapshot('live').selection || api.snapshot('categories').pending || categoryMore.hidden || (categoryFailed && !retrying)) return;
       const ticket = generation;
-      categoryBusy = true;
       categoryFailed = false;
       categoryMore.setAttribute('aria-busy','true');
       categoryStatus.textContent = 'Carregando categoria…';
       try {
-        if (!categoryQueue) {
-          const {items} = await api.query({language:'pt'}).next();
-          if (ticket !== generation) return;
-          const groups = new Map();
-          for (const item of items.filter(portuguese)) {
-            if (!item.categoryId || !item.category) continue;
-            const key = String(item.categoryId);
-            if (!groups.has(key)) groups.set(key,[]);
-            groups.get(key).push(item);
-          }
-          categoryQueue = [...groups.values()].slice(0,maxCategories);
-        }
-        const seed = categoryQueue[0];
-        let items = seed?.slice(0,categorySize) ?? [];
-        if (seed && items.length < categorySize) {
-          try {
-            const {items:matches} = await api.query({language:'pt',categoryId:seed[0].categoryId,size:categorySize}).next();
-            if (ticket !== generation) return;
-            const bySlug = new Map();
-            for (const item of matches) {
-              if (portuguese(item) && String(item.categoryId) === String(seed[0].categoryId) && !bySlug.has(item.slug)) {
-                bySlug.set(item.slug,item);
-              }
-            }
-            items = [...bySlug.values()].slice(0,categorySize);
-          } catch (error) {
-            if (ticket !== generation || error.code === 'cancelled') return;
-          }
-        }
+        const row = await api.nextCategory();
         if (ticket !== generation) return;
-        if (seed) categoryQueue.shift();
-        if (items.length) {
-          const section = element('section','home-category'), grid = element('div','category-grid');
-          const heading = element('h2',null,seed[0].category);
-          heading.id = 'category-' + categoryRows.childElementCount;
-          section.setAttribute('aria-labelledby',heading.id);
-          const buttons = items.map(item=>makeCard(item));
-          grid.append(...buttons);
-          section.append(heading,grid);
-          categoryRows.append(section);
-          buttons.forEach(observeMedia);
-          if (document.activeElement === categoryMore) buttons[Math.min(categoryColumn,buttons.length-1)].focus();
-        } else if (!categoryQueue.length && document.activeElement === categoryMore) {
-          (recentGrid.lastElementChild || cards[lastLive] || live).focus();
-        }
-        categoryMore.hidden = !categoryQueue.length;
-        categoryMore.textContent = 'Carregar próxima categoria';
-        categoryStatus.textContent = items.length ? '' : categoryQueue.length ? 'Nenhuma transmissão disponível nesta categoria.' :
-          categoryRows.childElementCount ? '' : 'Nenhuma categoria ao vivo em português.';
+        const state = api.snapshot('categories');
+        if (row && !state.items.includes(row)) return;
+        renderCategories(state,!!row);
+        if (!row && document.activeElement === categoryMore) (cards[lastLive] || live).focus();
+        categoryStatus.textContent = state.items.length ? '' : 'Nenhuma categoria ao vivo disponível.';
       } catch (error) {
         if (ticket !== generation || error.code === 'cancelled') return;
         categoryFailed = true;
         categoryMore.textContent = 'Tentar carregar categorias novamente';
         categoryStatus.textContent = 'Não foi possível carregar as categorias.';
       } finally {
-        if (ticket === generation) {
-          categoryBusy = false;
-          categoryMore.removeAttribute('aria-busy');
-        }
+        if (ticket === generation && !api.snapshot('categories').pending) categoryMore.removeAttribute('aria-busy');
       }
+    }
+
+    function renderCategories(state, focusNew = false) {
+      for (const row of state.items.slice(categoryRows.childElementCount)) {
+        const section = element('section','home-category'), grid = element('div','category-grid');
+        const heading = element('h2',null,row.title);
+        heading.id = 'category-' + row.id;
+        section.setAttribute('aria-labelledby',heading.id);
+        const buttons = row.items.map(makeCard);
+        grid.append(...buttons);
+        section.append(heading,grid);
+        categoryRows.append(section);
+        buttons.forEach(observeMedia);
+        if (focusNew && document.activeElement === categoryMore) buttons[Math.min(categoryColumn,buttons.length-1)].focus();
+      }
+      categoryMore.hidden = state.done;
+      if (state.items.length) categoryMore.textContent = 'Carregar próxima categoria';
+    }
+
+    function resetCategories() {
+      const focused = categoryRows.contains(document.activeElement);
+      if (categoryRows.contains(selected)) selected = categoryMore;
+      unmountMedia(categoryRows);
+      categoryRows.replaceChildren();
+      categoryMore.hidden = false;
+      categoryMore.removeAttribute('aria-busy');
+      categoryMore.textContent = 'Explorar categorias';
+      categoryStatus.textContent = '';
+      categoryFailed = false;
+      if (focused) categoryMore.focus({preventScroll:true});
+    }
+
+    function updateLiveLanguage() {
+      const selection = api.snapshot('live').selection;
+      liveGeneration++;
+      browseTitle.textContent = `Transmissões em ${selection.name}`;
+      failure = null;
+      const focusedControl = [previous,next,retry].includes(document.activeElement);
+      if (selected && grid.contains(selected)) selected = live;
+      retry.hidden = true;
+      retry.removeAttribute('aria-disabled');
+      lastLive = 0;
+      status.textContent = '';
+      showGroup(0,null);
+      if (focusedControl) live.focus({preventScroll:true});
+      resetCategories();
+      if (active) void goTo(0,null);
     }
 
     function suspend() {
@@ -435,14 +368,13 @@
       scrollArmed = false;
       active = false;
       generation++;
-      busy = historyRefresh = highlightPending = categoryBusy = false;
-      clearInterval(refreshTimer);
+      liveGeneration++;
+      stopEvents?.();
       clearTimeout(highlightTimer);
       categoryMore.removeAttribute('aria-busy');
       if (categoryStatus.textContent === 'Carregando categoria…') categoryStatus.textContent = '';
       retry.removeAttribute('aria-disabled');
-      if (status.textContent === 'Carregando mais transmissões…') status.textContent = '';
-      events.suspend();
+      if (status.textContent.startsWith('Carregando')) status.textContent = '';
       api.cancel();
       observer?.disconnect();
       mountedMedia.forEach(clearSources);
@@ -452,22 +384,18 @@
       if (active || home.hidden || document.hidden) return;
       active = true;
       scheduleHighlight();
-      renderHistory();
+      renderCategories(api.snapshot('categories'));
       mountedMedia.forEach(observeMedia);
       if (restore) {
-        const original = selected?.closest('.recent-card') ? recentCards.get(selected.dataset.slug)?.button : selected;
-        const target = original?.isConnected && !original.closest('[hidden]') ? original : start;
+        const target = selected?.isConnected && !selected.closest('[hidden]') ? selected : start;
         target.focus({preventScroll:true});
         home.scrollTop = scrollTop;
       }
       selected = null;
-      if (!cards.length && failedGroup === null && !query.done) void goTo(0,null);
-      void refreshHistory();
+      const state = api.snapshot('live');
+      if (!cards.length && failure === null && (!state.done || state.items.length)) void goTo(0,null);
       refreshSections();
-      refreshTimer = setInterval(()=>{
-        void refreshHistory();
-        void events.refresh();
-      },refreshPeriod);
+      stopEvents = api.observeEvents(showEvents);
     }
 
     function select(event) {
@@ -477,16 +405,19 @@
       input.value = button.dataset.slug;
       open();
     }
-    [grid,recentGrid,categoryRows].forEach(row=>row.addEventListener('click',select));
+    [grid,categoryRows].forEach(row=>row.addEventListener('click',select));
     grid.addEventListener('focusin',event=>{ lastLive = cards.indexOf(event.target); });
-    start.addEventListener('click',()=>{
+    function focusStart() {
       home.scrollTop = 0;
       start.focus({preventScroll:true});
-      void refreshHistory();
       refreshSections();
+    }
+    start.addEventListener('click',()=>{
+      focusStart();
+      if (api.snapshot('live').stale) void goTo(group,null,true,true);
     });
     categoryMore.addEventListener('click',()=>void loadCategory(true));
-    function armCategoryScroll() { scrollArmed = !categoryBusy; }
+    function armCategoryScroll() { scrollArmed = !api.snapshot('categories').pending; }
     home.addEventListener('wheel',armCategoryScroll,{passive:true});
     home.addEventListener('touchmove',armCategoryScroll,{passive:true});
     home.addEventListener('scroll',()=>{
@@ -498,12 +429,12 @@
       }
     },{passive:true});
     live.addEventListener('click',()=>{
-      (cards[lastLive] || cards[0] || (!retry.hidden ? retry : live)).focus();
+      (cards[lastLive] || cards[0] || (canRetry() ? retry : live)).focus();
     });
     previous.addEventListener('click',()=>void goTo(group-1));
     next.addEventListener('click',()=>void goTo(group+1));
     retry.addEventListener('click',()=>{
-      if (failedGroup !== null) void goTo(failedGroup,retry,true);
+      if (failure !== null) void goTo(failure.target,retry,true,failure.refresh);
     });
 
     function arrow(code) {
@@ -511,10 +442,10 @@
       if (![37,38,39,40].includes(code) || (focused === input && (code === 37 || code === 39))) return false;
       const isHorizontal = code === 37 || code === 39;
       const header = [start,live,input,watch];
-      const liveRow = cards.length ? cards : retry.hidden ? [] : [retry];
+      const liveRow = cards.length ? cards : canRetry() ? [retry] : [];
       const rows = [
         header, highlights.hidden ? [] : [carousel], events.cards(),
-        liveRow, cards.length && !retry.hidden ? [retry] : [], Array.from(recentGrid.children),
+        liveRow, cards.length && canRetry() ? [retry] : [],
         ...Array.from(categoryRows.querySelectorAll('.category-grid'),row=>Array.from(row.children)),
         !categories.hidden && !categoryMore.hidden ? [categoryMore] : []
       ].filter(row=>row.length);
@@ -549,27 +480,24 @@
       arrow,
       activate: repeat => {
         const focused = document.activeElement;
-        if (!home.contains(focused) || focused.tagName !== 'BUTTON') return false;
+        if (!home.contains(focused) || focused.tagName !== 'BUTTON' || focused.getAttribute('aria-disabled') === 'true') return false;
         if (!repeat) focused.click();
         return true;
       },
       back: () => {
         if (!home.contains(document.activeElement) || document.activeElement === start) return false;
-        start.click();
+        focusStart();
         return true;
       },
       start,
       suspend,
       resume,
       clearSelection: () => { selected = watch; },
-      recordChannel: (slug, stream) => {
-        const index = history.findIndex(item=>item.slug === slug);
-        const previous = index < 0 ? null : history.splice(index,1)[0];
-        history.unshift({...stream,slug,name:stream?.name ?? previous?.name,avatar:stream?.avatar ?? previous?.avatar,
-          state:stream?.state ?? 'unknown'});
-        if (history.length > groupSize) history.pop();
-      },
-      snapshot: () => ({active,busy:api.busy(),cards:cards.length,loaded:catalogue.length,group:group+1,pages,firstGridMs,
+      resetCategories,
+      updateLiveLanguage,
+      snapshot: () => ({
+        active,busy:api.stats().active > 0,cards:cards.length,loaded:api.snapshot('live').items.length,
+        group:group+1,pages:api.snapshot('live').pages,firstGridMs,
         images:grid.querySelectorAll('img[src]').length,dom:home.querySelectorAll('*').length})
     };
   }

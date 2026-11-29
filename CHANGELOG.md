@@ -2,6 +2,18 @@
 
 Os resultados abaixo pertencem às versões, aos dispositivos e aos cenários descritos. Os [relatórios experimentais sanitizados](experiments/reports/README.md) guardam os hashes dos originais e incluem resultados negativos. Os pacotes experimentais 0.3.x citados nesses relatórios têm identidades próprias. Os documentos completos anteriores à consolidação permanecem disponíveis na árvore da tag `v0.2.8`.
 
+## v0.3.5
+
+- A tela inicial lista transmissões no idioma configurado na TV, em ordem de audiência. Inglês é usado quando não há um idioma compatível no catálogo da Kick.
+- A navegação reutiliza as listas carregadas e restaura o foco ao voltar do player. A seção de canais acessados anteriormente foi removida.
+- Eventos ativos exibem até seis eventos distintos, com um único card na última página quando a quantidade é ímpar. [Descoberta](docs/DESCOBERTA.md)
+
+### Release Notes
+
+- The home screen now shows live streams in your TV's language, ranked by viewer count, with English as the fallback.
+- Removed the recently opened channels section. Return from playback to the same stream and page.
+- The active events carousel now shows up to six distinct events. An odd number of events leaves one card on the last page.
+
 ## v0.3.4
 
 - A tela inicial passa a abrir com a faixa de promoções, Eventos ativos e a listagem de lives. **Ao vivo** leva diretamente à listagem.

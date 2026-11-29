@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
   const http = typeof module === 'object' && module.exports ? require('./kick-http') : root.KickHTTP;
+  const languageCatalog = typeof module === 'object' && module.exports ? require('./kick-language') : root.KickLanguage;
   const {failure} = http;
   const limits = Object.freeze({pageSize:24, pages:3, cachedPages:6, cachedChannels:144, ttl:60000, timeout:6500});
   const endpoint = 'https://web.kick.com/api/v1/livestreams';
@@ -8,7 +9,7 @@
   const profileOrigin = 'https://kick.com';
   const calendarURL = new URL('/api/v1/events/browse?status=live&cursor=&display_language=pt',web);
   const homepage = new URL('/',profileOrigin);
-  const historyTTL = 60000, highlightsTTL = 900000, failureTTL = 60000;
+  const highlightsTTL = 900000, eventsTTL = 300000, failureTTL = 60000;
   const images = ['images.kick.com','files.kick.com','cdn.kick.com'];
   const text = (value, max) => typeof value === 'string' && value.trim() ? value.trim().slice(0,max) : null;
   const integer = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -98,23 +99,6 @@
     const time = /^\d+$/.test(header) ? now + Number(header)*1000 : Date.parse(header);
     return Number.isFinite(time) ? Math.max(time,now) : now + 60000;
   }
-  function normalizeProfile(raw, key, obtainedAt) {
-    if (slug(raw?.slug) !== key || !Object.hasOwn(raw, 'livestream')) {
-      throw failure('invalid_contract', 'Formato do perfil desconhecido.');
-    }
-    const name = text(raw.user?.username,80), avatar = imageURL(raw.user?.profile_pic);
-    if (raw.livestream === null) return {slug:key,name,avatar,state:'offline',obtainedAt};
-    const live = raw.livestream;
-    if (live?.is_live !== true || id(live.id) === null) {
-      throw failure('invalid_contract', 'Estado da transmissão desconhecido.');
-    }
-    const channelId = integer(raw.id);
-    const stream = normalize({...live,channel:{id:channelId,username:name,profile_pic:avatar},
-      language:live.lang_iso ?? live.language},key,obtainedAt);
-    if (stream.thumbnail || channelId === null) return stream;
-    const src = web + '/api/v1/channels/' + channelId + '/thumbnail.jpeg?height=360';
-    return Object.freeze({...stream,thumbnail:thumbnail(src)});
-  }
   function cmsBanner(value) {
     if (!value || value.length > 2048) return null;
     try {
@@ -151,154 +135,187 @@
       const validImage = typeof image === 'string' &&
         /^https:\/\/content\.kick\.com\/public\/events\/promo\/banners\/[a-f0-9-]{36}\.(?:png|jpe?g|webp)$/i.test(image);
       const key = id(event.id);
+      const identity = String(key);
       const title = text(event.translated_title,160) ?? text(event.title,160);
-      if (!validImage || key === null || !title || seen.has(key)) continue;
-      seen.add(key);
+      if (!validImage || key === null || !title || seen.has(identity)) continue;
+      seen.add(identity);
       items.push({id:key,image,title,viewers:integer(event.view_count),
         description:text(event.translated_description,600) ?? text(event.description,600),
         category:text(event.category?.name,100), start:timestamp(event.start_time), end:timestamp(event.end_time)});
-      if (items.length === 5) break;
+      if (items.length === 6) break;
     }
     return items;
   }
-  function create({request = http.request, now = Date.now} = {}) {
-    const pages = new Map(), channels = new Map(), statuses = new Map(), promotions = new Map(), calendar = new Map();
+  function create({request = http.request, now = Date.now, parsePromotions = parseHighlights} = {}) {
+    const pages = new Map(), channels = new Map(), promotions = new Map(), calendar = new Map();
     const active = new Map(), retryAt = new Map(), denied = new Map();
-    let revision = 0;
-    function read(cache, key) {
+    const scopes = ['live','categories','highlights','calendar'];
+    const metrics = Object.fromEntries(scopes.map(scope=>[scope,{
+      httpStarted:0,httpResponses:0,httpNonOk:0,succeeded:0,failures:0,cacheHits:0,cacheMisses:0,
+      cachedFailures:0,deduplicated:0,cancelled:0,requestInvalidations:0,cacheExpired:0,evictions:0,blocked:0
+    }]));
+    const metadataMetrics = {hits:0,misses:0,expired:0,evictions:0};
+    function save(cache, key, value, capacity, expires, counts) {
+      cache.delete(key);
+      cache.set(key,{value,expires});
+      if (cache.size > capacity) {
+        cache.delete(cache.keys().next().value);
+        counts.evictions++;
+      }
+    }
+    function read(cache, key, onExpire) {
       const entry = cache.get(key);
       if (!entry) return null;
       cache.delete(key);
-      if (now() >= entry.expires) return null;
+      if (now() >= entry.expires) {
+        onExpire();
+        return null;
+      }
       cache.set(key,entry);
-      return entry.value;
+      return entry;
     }
-    function save(cache, key, value, capacity, expires) {
-      cache.delete(key);
-      cache.set(key,{value,expires});
-      if (cache.size > capacity) cache.delete(cache.keys().next().value);
+    function cancel(scope) {
+      for (const [key, pending] of active) {
+        if (scope && scope !== pending.scope) continue;
+        active.delete(key);
+        metrics[pending.scope].cancelled++;
+        pending.controller.abort();
+      }
     }
-    function cancel() {
-      revision++;
-      for (const pending of active.values()) pending.controller.abort();
-      active.clear();
-    }
-    function fetchCached(url, cache, capacity, ttl, parse, rateGroup, circuit = null, onFailure = null, requestOptions = {}) {
+    function fetchCached(url, {cache,capacity,ttl,parse,rateGroup,scope,circuit,retryDelay,requestOptions}) {
       const key = url.href;
+      const counts = metrics[scope];
       const inflight = active.get(key);
-      if (inflight) return inflight.promise;
-      const cached = read(cache,key);
-      if (cached) return Promise.resolve(cached);
-      if (circuit && denied.has(circuit)) return Promise.reject(failure(denied.get(circuit),'Consulta recusada.'));
-      if (now() < (retryAt.get(rateGroup) ?? 0)) return Promise.reject(failure('http_429','Limite de consultas ativo.'));
+      if (inflight) {
+        counts.deduplicated++;
+        return inflight.promise;
+      }
+      const cached = read(cache,key,()=>{ counts.cacheExpired++; });
+      if (cached) {
+        counts.cacheHits++;
+        if (cached.value.error) {
+          counts.cachedFailures++;
+          return Promise.reject(cached.value.error);
+        }
+        return Promise.resolve(cached.value);
+      }
+      counts.cacheMisses++;
+      if (circuit && denied.has(circuit)) {
+        counts.blocked++;
+        return Promise.reject(failure(denied.get(circuit),'Consulta recusada.'));
+      }
+      if (now() < (retryAt.get(rateGroup) ?? 0)) {
+        counts.blocked++;
+        return Promise.reject(failure('http_429','Limite de consultas ativo.'));
+      }
       const controller = new AbortController();
-      const pending = {controller,promise:null};
+      const pending = {controller,scope,promise:null};
       active.set(key,pending);
       pending.promise = (async () => {
         try {
-          const response = await request(key,{signal:controller.signal,timeout:limits.timeout,...requestOptions});
+          await Promise.resolve();
+          if (controller.signal.aborted) throw failure('cancelled','Consulta cancelada.');
+          counts.httpStarted++;
+          const response = await request(key,{
+            signal:controller.signal,timeout:limits.timeout,...requestOptions,
+            onStatus(status) {
+              counts.httpResponses++;
+              if (status < 200 || status >= 300) counts.httpNonOk++;
+            }
+          });
           if (controller.signal.aborted) throw failure('cancelled','Consulta cancelada.');
           const obtainedAt = now(), expires = obtainedAt + ttl;
-          const value = parse(response,obtainedAt,expires);
-          save(cache,key,value,capacity,expires);
+          const parsed = parse(response,obtainedAt);
+          const value = Object.freeze({...parsed,items:Object.freeze(parsed.items.map(Object.freeze)),obtainedAt,expires});
+          save(cache,key,value,capacity,expires,counts);
+          counts.succeeded++;
           return value;
         } catch (error) {
           if (controller.signal.aborted) throw failure('cancelled','Consulta cancelada.');
+          counts.failures++;
           if (error.code === 'http_429' || error.retryAfter) {
             retryAt.set(rateGroup,Math.max(retryAt.get(rateGroup) ?? 0,retryDeadline(error.retryAfter,now())));
           }
           if (circuit && ['http_401','http_403'].includes(error.code)) denied.set(circuit,error.code);
-          if (!onFailure) throw error;
-          const value = onFailure();
-          save(cache,key,value,capacity,now() + (requestOptions.type === 'html' ? ttl : failureTTL));
-          return value;
+          if (retryDelay) save(cache,key,{error},capacity,now() + retryDelay,counts);
+          throw error;
         } finally {
           if (active.get(key) === pending) active.delete(key);
         }
       })();
       return pending.promise;
     }
-    function fetchPage(url, size) {
-      return fetchCached(url,pages,limits.cachedPages,limits.ttl,(response,obtainedAt,expires)=>{
-        const data = response?.data, rows = data?.livestreams;
-        const cursor = data?.pagination?.next_cursor ?? null;
-        if (!Array.isArray(rows) || rows.length > size ||
-            (cursor !== null && (typeof cursor !== 'string' || cursor.length > 2048))) {
-          throw failure('invalid_contract','Formato da listagem desconhecido.');
+
+    function metadataKey(language, value) { return `pt:${language ?? ''}:${value}`; }
+
+    function page({language = null, categoryId = null, size = limits.pageSize, cursor = null, reload = false, scope:source = null} = {}) {
+      const url = new URL(endpoint);
+      const pageSize = Number.isSafeInteger(size) && size > 0 && size <= limits.pageSize ? size : limits.pageSize;
+      const validCategory = /^[1-9]\d{0,15}$/.test(String(categoryId)) ? String(categoryId) : null;
+      const contentLanguage = languageCatalog.exact(language)?.code ?? null;
+      url.searchParams.set('limit',String(pageSize));
+      url.searchParams.set('sort','viewer_count_desc');
+      url.searchParams.set('display_language','pt');
+      if (contentLanguage) url.searchParams.set('language',contentLanguage);
+      if (validCategory) url.searchParams.set('category_id',validCategory);
+      if (cursor) url.searchParams.set('after',cursor);
+      const scope = source ?? (validCategory ? 'categories' : 'live');
+      if (reload && pages.delete(url.href)) metrics[scope].requestInvalidations++;
+      return fetchCached(url,{
+        cache:pages,capacity:limits.cachedPages,ttl:limits.ttl,rateGroup:'directory',
+        scope,
+        circuit:scope === 'categories' && contentLanguage ? 'filteredDirectory' : null,
+        parse(response,obtainedAt) {
+          const data = response?.data, rows = data?.livestreams;
+          const next = data?.pagination?.next_cursor ?? null;
+          if (!Array.isArray(rows) || rows.length > pageSize ||
+              (next !== null && (typeof next !== 'string' || next.length > 2048))) {
+            throw failure('invalid_contract','Formato da listagem desconhecido.');
+          }
+          const items = rows.map(row => normalize(row,null,obtainedAt)).filter(Boolean);
+          if (rows.length && !items.length) throw failure('invalid_contract','A lista não trouxe canais válidos.');
+          for (const item of items) {
+            if (contentLanguage && languageCatalog.exact(item.language)?.code !== contentLanguage) continue;
+            if (validCategory && String(item.categoryId) !== validCategory) continue;
+            const key = metadataKey(contentLanguage,item.slug);
+            const previous = read(channels,key,()=>{ metadataMetrics.expired++; });
+            const combined = merge(previous?.value,item);
+            const expires = obtainedAt + limits.ttl;
+            save(channels,key,combined,limits.cachedChannels,
+              combined !== item && previous ? Math.min(previous.expires,expires) : expires,metadataMetrics);
+          }
+          return {items,cursor:next || null};
         }
-        const items = rows.map(row => normalize(row,null,obtainedAt)).filter(Boolean);
-        if (rows.length && !items.length) throw failure('invalid_contract','A lista não trouxe canais válidos.');
-        for (const item of items) {
-          const previous = read(channels,item.slug);
-          const combined = merge(previous,item);
-          const validity = combined !== item && previous ? Math.min(expires,channels.get(item.slug).expires) : expires;
-          save(channels,item.slug,combined,limits.cachedChannels,validity);
-        }
-        return {items,cursor:cursor || null,expires};
-      },'directory',url.searchParams.has('language') ? 'filteredDirectory' : null);
-    }
-    function channelStatus(value, observed) {
-      const key = slug(value);
-      if (!key) return Promise.reject(failure('invalid_contract','Canal inválido.'));
-      const url = new URL('/api/v2/channels/' + key,profileOrigin);
-      const cached = read(statuses,url.href);
-      const directory = read(channels,key);
-      const newest = [observed,directory,cached].reduce((best,item) =>
-        item?.slug === key && item.obtainedAt > (best?.obtainedAt ?? -Infinity) ? item : best,null);
-      if (newest && now() - newest.obtainedAt < historyTTL) return Promise.resolve(newest);
-      return fetchCached(url,statuses,5,historyTTL,(raw,obtainedAt)=>normalizeProfile(raw,key,obtainedAt),'profiles','profiles',()=>({slug:key,state:'unknown',obtainedAt:now()}));
+      });
     }
     function highlights() {
-      return fetchCached(homepage,promotions,1,highlightsTTL,parseHighlights,'highlights','highlights',()=>[],
-        {type:'html',maxBytes:1048576});
+      return fetchCached(homepage,{
+        cache:promotions,capacity:1,ttl:highlightsTTL,rateGroup:'highlights',scope:'highlights',
+        circuit:'highlights',retryDelay:highlightsTTL,parse:html=>({items:parsePromotions(html)}),
+        requestOptions:{type:'html',maxBytes:1048576}
+      });
     }
     function liveEventHighlights() {
-      return fetchCached(calendarURL,calendar,1,300000,calendarHighlights,'calendar','calendar',()=>[]);
+      return fetchCached(calendarURL,{
+        cache:calendar,capacity:1,ttl:eventsTTL,rateGroup:'calendar',scope:'calendar',
+        circuit:'calendar',retryDelay:failureTTL,parse:raw=>({items:calendarHighlights(raw)})
+      });
     }
-    function query({displayLanguage = 'pt', language = null, categoryId = null, size = limits.pageSize} = {}) {
-      const base = new URL(endpoint);
-      const validLanguage = value => typeof value === 'string' && /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/i.test(value);
-      const pageSize = Number.isSafeInteger(size) && size > 0 && size <= limits.pageSize ? size : limits.pageSize;
-      base.searchParams.set('limit',String(pageSize));
-      base.searchParams.set('sort','viewer_count_desc');
-      base.searchParams.set('display_language',validLanguage(displayLanguage) ? displayLanguage : 'pt');
-      if (validLanguage(language)) base.searchParams.set('language',language);
-      if (/^[1-9]\d{0,15}$/.test(String(categoryId))) base.searchParams.set('category_id',String(categoryId));
-      const slugs = new Set(), streams = new Set(), cursors = new Set();
-      let count = 0, cursor = null, done = false, pending = null, expires = 0;
-      return {
-        get done() { return done; },
-        get expires() { return expires; },
-        next() {
-          if (pending?.revision === revision) return pending.promise;
-          if (done) return Promise.resolve({items:[],done:true,issue:null});
-          const url = new URL(base);
-          if (cursor) url.searchParams.set('after',cursor);
-          const result = fetchPage(url,pageSize);
-          const attempt = {revision,promise:null};
-          pending = attempt;
-          attempt.promise = result.then(page => {
-            if (revision !== attempt.revision) throw failure('cancelled','Consulta cancelada.');
-            const items = page.items.filter(item => {
-              const key = item.streamId === null ? null : String(item.streamId);
-              if (slugs.has(item.slug) || (key !== null && streams.has(key))) return false;
-              slugs.add(item.slug);
-              if (key !== null) streams.add(key);
-              return true;
-            });
-            const issue = page.cursor && (cursors.has(page.cursor) || !items.length) ? 'pagination_stalled' : null;
-            if (!count) expires = page.expires;
-            count++;
-            cursor = page.cursor;
-            if (cursor) cursors.add(cursor);
-            done = !!issue || !cursor || count >= limits.pages;
-            return {items,done,issue};
-          }).finally(() => { if (pending === attempt) pending = null; });
-          return attempt.promise;
-        }
-      };
-    }
-    return {query,cancel,channelStatus,highlights,liveEventHighlights,metadata: value => read(channels,value), busy: () => active.size > 0};
+    return {
+      page,cancel,highlights,liveEventHighlights,
+      metadata(value, language = null) {
+        const entry = read(channels,metadataKey(language,slug(value)),()=>{ metadataMetrics.expired++; });
+        metadataMetrics[entry ? 'hits' : 'misses']++;
+        return entry?.value ?? null;
+      },
+      metrics: () => ({
+        resources:Object.fromEntries(scopes.map(scope=>[scope,{
+          ...metrics[scope],active:[...active.values()].filter(pending=>pending.scope === scope).length
+        }])),
+        metadata:{...metadataMetrics}
+      }),
+      stats: () => ({pages:pages.size,channels:channels.size,active:active.size,highlights:promotions.size,events:calendar.size})
+    };
   }
   const api = {create,normalize,merge,cardInfo,imageURL,limits};
   if (typeof module === 'object' && module.exports) module.exports = api;

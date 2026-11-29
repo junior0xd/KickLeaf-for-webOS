@@ -4,21 +4,35 @@ const playback='https://test.playback.live-video.net/master.m3u8';
 const headers={'Access-Control-Allow-Origin':'*'};
 const items=(start,count)=>Array.from({length:count},(_,index)=>{
   const id=start+index;
-  return {id:'stream-'+id,title:'Transmissão '+id+' '+('título longo '.repeat(30)),
+  return {id:'stream-'+id,language:'pt',title:'Transmissão '+id+' '+('título longo '.repeat(30)),
     channel:{id,slug:'canal'+id,username:'Canal '+id,profile_pic:`https://images.kick.com/avatar-${id}.webp`},
     category:id===3 ? null : {id:15,name:'Conversas'},
     thumbnail:{src:`https://images.kick.com/thumb-${id}-1280.webp`,
       srcset:`https://images.kick.com/thumb-${id}-480.webp 480w, https://images.kick.com/thumb-${id}-1280.webp 1280w`},
-    viewer_count:id===1 ? 1200 : id===3 ? 0 : 500-id,show_view_count:id!==2};
+    viewer_count:id===1 ? 1200 : id===2 ? 900 : 0,show_view_count:id!==2};
 });
 const directory=(livestreams,next_cursor)=>({data:{livestreams,pagination:{next_cursor}}});
 const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2FcAAAAASUVORK5CYII=','base64');
-async function configure(page) {
-  await page.addInitScript(()=>{
+async function configure(page, {locale = 'pt-BR', hold = false} = {}) {
+  await page.addInitScript(({locale,hold})=>{
+    window.PalmServiceBridge = class {
+      call(uri,parameters) {
+        if (!uri.endsWith('/getSystemSettings')) return;
+        const keys = JSON.parse(parameters).keys;
+        const emit = settings=>queueMicrotask(()=>this.onservicecallback(JSON.stringify({
+          returnValue:true,subscribed:true,settings
+        })));
+        if (keys.includes('localeInfo')) {
+          window.sendLocale = value=>emit({localeInfo:{locales:{UI:value}}});
+          if (!hold) window.sendLocale(locale);
+        } else emit({country:'BRA',smartServiceCountryCode2:'BR'});
+      }
+      cancel() {}
+    };
     HTMLMediaElement.prototype.load=function(){};
     HTMLMediaElement.prototype.pause=function(){};
     HTMLMediaElement.prototype.play=function(){queueMicrotask(()=>this.dispatchEvent(new Event('playing')));return Promise.resolve();};
-  });
+  },{locale,hold});
   await page.route('https://web.kick.com/api/v1/events/browse?**',r=>r.fulfill({headers,json:{data:{events:[]}}}));
   await page.route('https://kick.com/',r=>r.fulfill({headers,contentType:'text/html',body:'<main></main>'}));
   await page.route('https://kick.com/api/v2/channels/**',r=>r.fulfill({headers,json:{data:{id:999,playback_url:playback,viewers:7}}}));
@@ -47,7 +61,7 @@ test('cinco cards por grupo, tráfego sob demanda e restauração da live seleci
   await expect(cards).toHaveCount(5);
   await expect(page.locator('#home-start')).toBeFocused();
   await expect(page.locator('#home-highlights')).toBeHidden();
-  await expect(page.locator('#home-recent')).toBeHidden();
+  await expect(page.locator('#home-recent')).toHaveCount(0);
   await expect(page.locator('#browse-next')).toBeVisible();
   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{
     const {x,right,y,width,height}=node.getBoundingClientRect();
@@ -69,6 +83,8 @@ test('cinco cards por grupo, tráfego sob demanda e restauração da live seleci
   expect(images.every(url=>/^\/(avatar-[1-5]|thumb-[1-5]-480)\.webp$/.test(url))).toBe(true);
   expect(queries).toHaveLength(1);
   expect(queries[0].limit).toBe('24');
+  expect(queries[0].language).toBe('pt');
+  await expect(page.locator('#browse-title')).toHaveText('Transmissões em Português');
 
   await page.keyboard.press('ArrowDown');
   await expect(cards.first()).toBeFocused();
@@ -89,6 +105,7 @@ test('cinco cards por grupo, tráfego sob demanda e restauração da live seleci
   await expect(cards.first()).toBeFocused();
   expect(queries.map(query=>query.after)).toEqual([undefined,'segunda']);
   expect(queries[1].limit).toBe('24');
+  expect(queries[1].language).toBe('pt');
   await expect.poll(()=>images.length).toBe(50);
   await press(page,'ArrowRight',5);
   await firstSlug('canal26');
@@ -118,11 +135,7 @@ test('cinco cards por grupo, tráfego sob demanda e restauração da live seleci
   await expect(cards.last()).toBeFocused();
   await expect(cards.last()).toHaveAttribute('data-slug','canal25');
   await expect(page.locator('#browse-pagination span').nth(4)).toHaveClass('is-current');
-  await expect(page.locator('#home-recent')).toContainText('Canal 25');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.locator('.recent-card')).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(cards.last()).toBeFocused();
+  await expect(page.locator('#home-recent,.recent-card')).toHaveCount(0);
   expect(queries).toHaveLength(2);
   await expect.poll(()=>page.evaluate(()=>KickHomeDiagnostics.snapshot().images)).toBe(10);
   expect(images).toHaveLength(beforeOpen);
@@ -172,14 +185,14 @@ test('rede indisponível preserva slug e permite nova tentativa explícita',asyn
   await page.goto('/');
   await expect(page.locator('#browse-retry')).toBeVisible();
   await page.locator('#browse-retry').click();
-  await expect(page.locator('#browse-status')).toHaveText('Nenhuma transmissão ao vivo encontrada.');
+  await expect(page.locator('#browse-status')).toHaveText('Nenhuma transmissão em Português encontrada.');
   await page.locator('#channel').fill('manual');
   await page.keyboard.press('Enter');
   await expect(page.locator('video')).toHaveCount(1);
   expect(count).toBe(2);
 });
 
-test('entrada por slug cancela a listagem pendente e registra o canal acessado',async({page})=>{
+test('entrada por slug cancela a listagem pendente e restaura a descoberta',async({page})=>{
   await configure(page);
   let release;
   let calls=0;
@@ -198,7 +211,7 @@ test('entrada por slug cancela a listagem pendente e registra o canal acessado',
   expect(await page.evaluate(()=>KickHomeDiagnostics.snapshot().busy)).toBe(false);
   await page.keyboard.press('Escape');
   await expect(page.locator('#watch')).toBeFocused();
-  await expect(page.locator('.recent-card')).toHaveAttribute('data-slug','manual');
+  await expect(page.locator('#home-recent,.recent-card')).toHaveCount(0);
   await expect(page.locator('#browse-grid .browse-card')).toHaveCount(5);
 });
 
@@ -250,52 +263,28 @@ test('a listagem abre por padrão e Ao vivo leva o foco aos cards', async ({page
   expect(calls).toBe(1);
 });
 
-test('histórico atualiza perfis, mantém identidade e foco e agrupa estados por recência',async({page})=>{
+test('retornar de uma reprodução e aguardar atualização não consulta perfis de histórico',async({page})=>{
   await page.clock.install();
   await configure(page);
   const profiles=[];
-  await page.route('https://kick.com/api/v2/channels/**',r=>{
-    const parts=new URL(r.request().url()).pathname.split('/');
-    const slug=parts[4];
-    if (parts[5]==='livestream') return r.fulfill({headers,json:{data:{id:12,playback_url:playback,
-      session_title:'Primeira live de '+slug,channel:{username:'Nome '+slug,profile_pic:'https://images.kick.com/avatar.webp'}}}});
-    profiles.push(slug);
-    if (slug==='indisponivel') return r.fulfill({headers,status:404});
-    return r.fulfill({headers,json:{id:15,slug,user:{username:'Nome '+slug,profile_pic:'https://images.kick.com/avatar.webp'},
-      livestream:slug==='offline' ? null : {id:13,is_live:true,session_title:'Nova live de '+slug,
-        show_view_count:true,viewer_count:27,categories:[{id:91,name:'Nova categoria'}],
-        thumbnail:{url:'https://images.kick.com/live.webp'}}}});
+  await page.route('https://kick.com/api/v2/channels/**',route=>{
+    const endpoint=new URL(route.request().url()).pathname;
+    if (endpoint.endsWith('/livestream')) return route.fulfill({headers,json:{data:{playback_url:playback}}});
+    profiles.push(endpoint);
+    return route.fulfill({headers,status:404});
   });
+  await page.route(listing+'**',route=>route.fulfill({headers,json:directory(items(1,5))}));
   await page.goto('/');
-  for (const slug of ['antigo','online','offline','indisponivel']) {
-    await page.locator('#channel').fill(slug);
-    await page.keyboard.press('Enter');
-    await expect(page.locator('video')).toHaveAttribute('src',playback);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.recent-card').first()).toHaveAttribute('data-slug',slug);
-  }
-  const recent=page.locator('.recent-card');
-  await expect(recent.first()).toContainText('Primeira live de indisponivel');
-  expect(profiles).toEqual([]);
-  await recent.first().focus();
-  await page.clock.fastForward(120_000);
-  await expect(recent.nth(0)).toContainText('Nova live de online');
-  await expect(recent.nth(0)).toContainText('Nova categoria');
-  await expect(recent.nth(1)).toContainText('Nova live de antigo');
-  await expect(recent.nth(2)).toHaveAttribute('data-state','offline');
-  await expect(recent.nth(2)).toContainText('Offline');
-  await expect(recent.nth(2)).toContainText('Nome offline');
-  await expect(recent.nth(3)).toHaveAttribute('data-state','unknown');
-  await expect(recent.nth(3)).toContainText('Status indisponível');
-  await expect(recent.nth(3)).toContainText('Nome indisponivel');
-  await expect(recent.nth(3)).toBeFocused();
-  expect(profiles).toEqual(['indisponivel','offline','online','antigo']);
-  await page.locator('#home-start').click();
-  expect(profiles).toHaveLength(4);
-  await recent.first().press('Enter');
+  await page.locator('#channel').fill('manual');
+  await page.keyboard.press('Enter');
   await expect(page.locator('video')).toHaveAttribute('src',playback);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#watch')).toBeFocused();
   await page.clock.fastForward(120_000);
-  expect(profiles).toHaveLength(4);
+  await page.locator('#home-start').click();
+  await expect(page.locator('#browse-grid button')).toHaveCount(5);
+  await expect(page.locator('#home-recent,.recent-card')).toHaveCount(0);
+  expect(profiles).toEqual([]);
 });
 
 const promoHTML=(title,file='promo')=>`<div style="background-image:url('https://cms.kick.com/api/event-banner-media/file/${file}.png?prefix=media%2Fevent-banner')"><p aria-label="Announcement">${title}</p></div>`;
@@ -338,7 +327,7 @@ test('eventos mantêm ordem da API, dois cards por página e imagens sob demanda
   await page.route('https://web.kick.com/api/v1/events/browse?**',r=>r.fulfill({headers,json:{data:{events:[
     eventItem(6,{phase:'upcoming',start_time:'2026-11-01T00:00:00Z'}),
     eventItem(1,{view_count:0,description:'Descrição fornecida',category:{name:'IRL'}}),eventItem(2,{view_count:100}),
-    eventItem(3),eventItem(4),eventItem(5),eventItem(7)
+    eventItem(3),eventItem(4),eventItem(5),eventItem(7),eventItem('7'),eventItem(8)
   ]}}}));
   await page.route(listing+'**',r=>r.fulfill({headers,json:directory(items(1,5),null)}));
   await page.goto('/');
@@ -365,7 +354,7 @@ test('eventos mantêm ordem da API, dois cards por página e imagens sob demanda
   await press(page,'ArrowRight',2);
   await expect(cards.locator('h3')).toHaveText(['Evento 3','Evento 4']);
   await press(page,'ArrowRight',2);
-  await expect(cards.locator('h3')).toHaveText(['Evento 4','Evento 5']);
+  await expect(cards.locator('h3')).toHaveText(['Evento 5','Evento 7']);
   await expect(page.locator('#events-pagination span').nth(2)).toHaveClass('is-current');
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('#browse-grid button').first()).toBeFocused();
@@ -389,7 +378,7 @@ test('categorias vêm da descoberta e carregam uma fileira de quatro por avanço
   const rows=page.locator('.home-category');
   const main=page.locator('#browse-grid button');
   await expect(main).toHaveCount(5);
-  expect(queries).toEqual([[null,null,'24']]);
+  expect(queries).toEqual([['pt',null,'24']]);
   await press(page,'ArrowDown',2);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Categoria inédita A');
@@ -399,7 +388,7 @@ test('categorias vêm da descoberta e carregam uma fileira de quatro por avanço
   const fourWidths=await firstGrid.locator('button').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().width));
   expect(Math.max(...fourWidths)-Math.min(...fourWidths)).toBeLessThan(1);
   await expect(rows.first().locator('button').first()).toBeFocused();
-  expect(queries).toEqual([[null,null,'24'],['pt',null,'24']]);
+  expect(queries).toEqual([['pt',null,'24']]);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowDown');
   await expect(rows).toHaveCount(2);
@@ -416,5 +405,53 @@ test('categorias vêm da descoberta e carregam uma fileira de quatro por avanço
   await expect(page.locator('video')).toHaveAttribute('src',playback);
   await page.keyboard.press('Escape');
   await expect(rows.nth(2).locator('button')).toBeFocused();
-  expect(queries).toHaveLength(4);
+  expect(queries).toHaveLength(3);
+});
+
+for (const {count,pages} of [{count:2,pages:[[1,2]]},{count:5,pages:[[1,2],[3,4],[5]]}]) {
+  test(`eventos paginam sem repetir cards quando chegam ${count} itens`,async({page})=>{
+    await configure(page);
+    await page.route('https://content.kick.com/**',route=>route.fulfill({contentType:'image/png',body:pixel}));
+    await page.route('https://web.kick.com/api/v1/events/browse?**',route=>route.fulfill({
+      headers,json:{data:{events:Array.from({length:count},(_,i)=>eventItem(i+1))}}
+    }));
+    await page.goto('/');
+    const cards=page.locator('#events-row .event-card');
+    const pagination=page.locator('#events-pagination');
+    await expect(cards).toHaveCount(2);
+    await page.keyboard.press('ArrowDown');
+    for (const [index,ids] of pages.entries()) {
+      await expect(cards.locator('h3')).toHaveText(ids.map(id=>'Evento '+id));
+      await expect(cards.first()).toBeFocused();
+      await expect(pagination).toHaveAttribute('aria-label',`Página ${index+1} de ${pages.length}`);
+      if (index+1 < pages.length) await press(page,'ArrowRight',2);
+    }
+    if (pages.length === 1) await expect(pagination).toBeHidden();
+    else {
+      await page.keyboard.press('ArrowLeft');
+      await expect(cards.locator('h3')).toHaveText(['Evento 3','Evento 4']);
+      await expect(cards.last()).toBeFocused();
+    }
+  });
+}
+
+test('a inicial aguarda Luna, preserva en-IN vazio e usa Inglês quando o locale é incompatível',async({page})=>{
+  await configure(page,{hold:true});
+  const queries=[];
+  await page.route(listing+'**',route=>{
+    const url=new URL(route.request().url());
+    const language=url.searchParams.getAll('language');
+    queries.push(language);
+    return route.fulfill({headers,json:directory(language[0] === 'en' ?
+      items(1,5).map(item=>({...item,language:'en'})) : [])});
+  });
+  await page.goto('/');
+  expect(queries).toEqual([]);
+  await page.evaluate(()=>window.sendLocale('en-IN'));
+  await expect(page.locator('#browse-title')).toHaveText('Transmissões em Inglês (Índia)');
+  await expect(page.locator('#browse-status')).toHaveText('Nenhuma transmissão em Inglês (Índia) encontrada.');
+  await page.evaluate(()=>window.sendLocale('vi-VN'));
+  await expect(page.locator('#browse-title')).toHaveText('Transmissões em Inglês');
+  await expect(page.locator('#browse-grid .browse-card')).toHaveCount(5);
+  expect(queries).toEqual([['en-IN'],['en']]);
 });

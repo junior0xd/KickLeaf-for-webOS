@@ -1,16 +1,20 @@
 # Descoberta na tela inicial
 
-A tela inicial OLED Premium permite acesso direto por slug ou URL e registra até cinco canais cuja reprodução foi resolvida na sessão. A listagem geral mantém grupos de até cinco transmissões e restaura a posição ao retornar do player. A inicial também exibe promoções, eventos ativos e fileiras de categorias.
+A tela inicial OLED Premium permite acesso direto por slug ou URL. A seção **Transmissões em [idioma]** mantém grupos de até cinco lives e restaura a posição ao retornar do player. A inicial também exibe promoções, eventos ativos e fileiras de categorias.
 
-A v0.3.4 inicia as consultas de descoberta automaticamente. **Ao vivo** leva o foco para a listagem. Em caso de falha da listagem, a inicial mantém o acesso pelo cabeçalho e oferece nova tentativa.
+A inicial consulta a descoberta automaticamente. **Ao vivo** leva o foco para a listagem. Em caso de falha da listagem, a inicial mantém o acesso pelo cabeçalho e oferece nova tentativa.
 
 A seção 1.4 dos Termos da Kick estabelece restrições a acesso automatizado e a meios de acesso não autorizados. As interfaces observadas são utilizadas pelo site oficial e a autorização da Kick para acesso por terceiros permanece sem confirmação. [Termos da Kick](https://kick.com/terms-of-service)
 
-## Adaptador
+## Idioma e gerenciador
 
-`app/discovery-api.js` controla a consulta web a `GET https://web.kick.com/api/v1/livestreams`. A página usa `limit=24`, `sort=viewer_count_desc` e `display_language=pt`. O adaptador aceita `language` e `category_id` quando o chamador os fornece. A próxima página usa o cursor opaco retornado em `next_cursor` como `after`. IDs de transmissão e slugs deduplicam os resultados recebidos. Uma página sem itens novos com cursor ou um cursor já visto encerra a paginação. Os filtros são aplicados pelo adaptador ao montar as fileiras de categorias.
+A partir da v0.3.5, o KickLeaf lê o idioma da interface da TV pelo Settings Service do webOS, em `settings.localeInfo.locales.UI`. O resolvedor procura primeiro a tag completa e depois o idioma primário no [catálogo da Kick](../app/kick-languages.js). `pt-BR` usa `pt`, `en-GB` usa `en` e `en-IN` usa `en-IN`. A seção usa Inglês quando a leitura falha, ultrapassa 1,5 s ou retorna um idioma que não consta no catálogo. Uma resposta vazia mantém o idioma e o título selecionados.
 
-O transporte HTTP reutilizado por `app/direct-api.js` e pelo adaptador usa um limite padrão de 512 KiB, mantém TLS e CORS do navegador e omite credenciais. O timeout da grade é de 6,5 s. Erros de HTTP, transporte e contrato são tratados como indisponibilidade. Na listagem geral, a tentativa seguinte é explícita. O adaptador respeita o `Retry-After` que o navegador expõe, em segundos ou data HTTP. Um 429 sem cabeçalho legível adia novas consultas da mesma família por 60 s. Os perfis e os eventos recusados com 401 ou 403 deixam de ser consultados durante a sessão. Uma falha de paginação mantém os cards existentes e oferece nova tentativa.
+O gerenciador compartilha snapshots de lives, categorias, eventos e promoções. Trocas do código de idioma invalidam a listagem anterior. Abrir o player ou ocultar o app cancela consultas pendentes e preserva os dados carregados. O Inspector expõe contadores de cache, requisições e recência em `KickDiscoveryDiagnostics.snapshot()`.
+
+`app/discovery-api.js` consulta `GET https://web.kick.com/api/v1/livestreams` com `limit=24`, `sort=viewer_count_desc`, `display_language=pt` e o `language` escolhido. A próxima página conserva o filtro e envia o cursor opaco `next_cursor` como `after`. O gerenciador verifica o idioma retornado, deduplica por ID de transmissão e slug e ordena os resultados pela audiência absoluta. Uma página sem itens novos com cursor ou um cursor já visto encerra a paginação.
+
+O transporte HTTP reutilizado por `app/direct-api.js` e pelo adaptador usa um limite padrão de 512 KiB, mantém TLS e CORS do navegador e omite credenciais. O timeout da grade é de 6,5 s. Erros de HTTP, transporte e contrato são tratados como indisponibilidade. A tentativa seguinte da listagem é explícita. O adaptador respeita o `Retry-After` que o navegador expõe, em segundos ou data HTTP. Um 429 sem cabeçalho legível adia consultas da mesma família por 60 s. As consultas opcionais de promoções, eventos e complemento de categorias em português cessam durante a sessão após 401 ou 403. Uma falha de paginação mantém os cards existentes.
 
 O modelo normaliza IDs, slug, nome, mídias, categoria, título, idioma, audiência, início e instante da obtenção. Campos ausentes usam `null`, e audiência zero é um valor válido. Apenas registros com slug utilizável formam cards. O status ao vivo vem do contexto das rotas de listagem e de transmissão ativa. A grade mostra audiência somente com autorização explícita do campo `show_view_count`.
 
@@ -22,38 +26,28 @@ Ao abrir um canal, o fluxo HLS ainda resolve e valida a URL do vídeo, lê o man
 
 | Recurso | Comportamento |
 | --- | --- |
-| Metadados | Uma consulta em voo para a paginação geral. Avançar por dados já recebidos e voltar para um grupo anterior reutilizam o catálogo em memória. A próxima consulta só sai quando o avanço precisa de mais itens para completar o grupo. |
+| Metadados | Uma consulta em voo para a paginação de lives. Avançar por dados já recebidos e voltar para um grupo anterior reutilizam o catálogo em memória. A próxima consulta só sai quando o avanço precisa de mais itens para completar o grupo. |
 | Limites | Até três consultas bem-sucedidas de 24 resultados, com máximo de 72 registros antes de deduplicar. Só o grupo atual fica no DOM. O grupo final pode conter menos de cinco cards. |
 | Recência | O catálogo da sessão permanece disponível para restaurar a posição mesmo depois de 60 s. Os campos exibem a fotografia da última consulta. O cache de páginas e de metadados usado pelo player conserva a validade de 60 s e a abertura continua consultando o canal. |
 | Falhas | O grupo atual e os dados recebidos ficam disponíveis. A próxima tentativa é explícita. Fim da lista ou cursor repetido encerra o avanço. |
 | Imagens | Thumbnails e avatares recebem URL somente quando o card do grupo montado entra na área visível. A grade usa a menor variante adequada, com fator de densidade limitado a 1,25. Ao abrir o player, o componente suspende a consulta em voo e retira as fontes da grade. O navegador administra a reutilização de bytes e imagens decodificadas. |
-| Frequência | A descoberta consulta a primeira página da listagem geral uma vez. Os demais grupos dependem de avanço horizontal. |
+| Frequência | A primeira consulta já usa o idioma escolhido. Os demais grupos dependem de avanço horizontal. Selecionar **Início** pode atualizar um snapshot vencido. |
 
 **Navegação por controle remoto.** As setas laterais percorrem o grupo. Ultrapassar a última ou a primeira posição troca de grupo. Os pontos da listagem mostram a página atual e as páginas conhecidas. Cima e baixo percorrem as seções com ações disponíveis. OK abre o item focado. Voltar na tela inicial retorna ao cabeçalho antes de oferecer a saída. O foco inicial é **Início**, fora do campo que aciona o teclado virtual.
 
-`KickHomeDiagnostics.snapshot()` informa os cards da listagem geral montados em `cards`, os registros recebidos em `loaded`, o grupo atual, as páginas aceitas, as imagens com fonte, os nós da tela e o tempo até a primeira fileira. A paleta, o brilho de foco e a duração da transição usam os mesmos valores aprovados, agora em `app/oled-tokens.css`. A composição e a tipografia da inicial ficam em `app/discovery-home.css`.
+`KickHomeDiagnostics.snapshot()` informa os cards da listagem de lives montados em `cards`, os registros recebidos em `loaded`, o grupo atual, as páginas aceitas, as imagens com fonte, os nós da tela e o tempo até a primeira fileira. A paleta, o brilho de foco e a duração da transição usam os mesmos valores aprovados, agora em `app/oled-tokens.css`. A composição e a tipografia da inicial ficam em `app/discovery-home.css`.
 
-## Canais acessados anteriormente
-
-Na v0.3.2, o histórico guardava apenas slug e nome e montava um card compacto sem estado. O player já normalizava os metadados de uma live ao abrir o canal. A inicial passa a reaproveitar essa observação e os itens recentes da listagem como evidência ao vivo por 60 s. Quando a evidência expira, cada canal é verificado pelo perfil anônimo `GET https://kick.com/api/v2/channels/{slug}`. O JSON de perfil fornece identidade em `slug`, `user.username` e `user.profile_pic`.
-
-| Retorno | Apresentação |
-| --- | --- |
-| HTTP 200, slug esperado e `livestream.is_live: true` com ID válido | Card de live com o título da sessão, a categoria, o avatar e a thumbnail. Se a imagem estiver ausente, usa a rota de thumbnail da listagem quando há ID numérico do canal. A audiência só aparece com `show_view_count: true`. |
-| HTTP 200, slug esperado e `livestream: null` explícito | Card Offline com a identidade do canal. |
-| Perfil inexistente, resposta incompleta, erro de transporte ou acesso recusado | Card Status indisponível com a última identidade conhecida. |
-
-A ordem é ao vivo, offline e status indisponível, com o último acesso primeiro dentro de cada grupo. Uma atualização conserva o foco no mesmo slug. O histórico continua em memória durante a sessão. A inicial verifica os estados ao abrir, ao voltar do player e a cada 120 s enquanto estiver visível. Ausências e falhas ficam em cache por 60 s. O player e a aba oculta suspendem a atualização e cancelam consultas pendentes. O ensaio anterior validou perfil ao vivo, perfil offline e canal inexistente na LG C3.
+A v0.3.5 removeu a seção de canais acessados anteriormente e os GETs de perfil usados por ela. A conexão de chat continua usando o perfil do canal para resolver a sala.
 
 ## Promoções da página inicial
 
 A faixa promocional é obtida do HTML anônimo de `GET https://kick.com/`. O adaptador reconhece estruturas de anúncio dentro de `main` com imagem em `cms.kick.com/api/event-banner-media/file/` e texto de anúncio fornecido pela Kick. A leitura em um `template` inerte permite extrair os dados sem executar scripts do site. A classificação usa a marcação e a origem da mídia, sem depender de nomes ou IDs de campanhas.
 
-A faixa tem altura compacta e ocupa a largura útil logo abaixo do cabeçalho. Exibe o texto da campanha sem ações promocionais. Quando há mais de uma campanha, alterna a cada dez segundos enquanto visível e aceita as setas laterais. Banners editoriais de eventos presentes na inicial oficial ficam fora dessa faixa. Falhas ou ausência de campanhas válidas ocultam a faixa, e a área de eventos segue seu próprio fluxo. [Inicial da Kick](https://kick.com/)
+A faixa tem altura compacta e ocupa a largura útil logo abaixo do cabeçalho. Exibe o texto da campanha sem ações promocionais. Quando há mais de uma campanha, alterna a cada dez segundos enquanto visível e aceita as setas laterais. Banners editoriais de eventos presentes na inicial oficial ficam fora dessa faixa. A faixa fica oculta até haver campanhas válidas. Uma falha de atualização preserva o último resultado bem-sucedido. Os eventos seguem seu próprio fluxo. [Inicial da Kick](https://kick.com/)
 
 ## Eventos ativos
 
-A lista anônima de eventos usa `GET https://web.kick.com/api/v1/events/browse?status=live&cursor=&display_language=pt`. O adaptador aceita até cinco eventos com `phase: "live"`, `is_draft: false`, título e arte promocional válida. Preserva a ordem da resposta. Em uma amostra de 20 itens, a ordem veio por audiência decrescente. O site trabalha também com `collection=featured` para destaques editoriais. Essa coleção e a lista geral atendem a posições distintas na página oficial. [Eventos da Kick](https://kick.com/events)
+A lista anônima de eventos usa `GET https://web.kick.com/api/v1/events/browse?status=live&cursor=&display_language=pt`. O adaptador aceita até seis eventos distintos com `phase: "live"`, `is_draft: false`, título e arte promocional válida. Preserva a ordem da resposta. Em uma amostra de 20 itens, a ordem veio por audiência decrescente. O site trabalha também com `collection=featured` para destaques editoriais. Essa coleção e a lista geral atendem a posições distintas na página oficial. [Eventos da Kick](https://kick.com/events)
 
 | Informação | Uso |
 | --- | --- |
@@ -63,27 +57,24 @@ A lista anônima de eventos usa `GET https://web.kick.com/api/v1/events/browse?s
 | Categoria e canais | `category.name` aparece quando presente. A lista indica organizador e quantidade de lives. Os detalhes e a rota de streams retornam os canais associados. A tela inicial dispensa essas consultas adicionais. |
 | Arte | `assets.promo_banner` entrega originais que mediram 1920 × 1080 na amostra. A Kick usa o CDN para gerar variantes WebP de 800 × 450 e 1600 × 900. O app pede 800 px quando essa largura atende ao card, ou 1600 px nos demais casos. |
 
-A paginação usa dois cards uniformes por vez. Quando há cinco eventos, a última página mostra o quarto e o quinto juntos. O controle percorre os cards com as setas e muda de página ao alcançar a borda. A imagem nítida mantém sua proporção e fica à direita. A própria imagem também preenche o fundo por meio de um canvas de baixa resolução. Um gradiente horizontal dá contraste aos metadados sobrepostos. Apenas as imagens da página visível são solicitadas.
+A paginação mostra até dois cards por página. Com dois eventos, há uma página. Com cinco, a última página tem apenas o quinto card. Com seis, as três páginas têm dois eventos distintos. O controle percorre os cards com as setas e muda de página ao alcançar a borda. A imagem nítida mantém sua proporção e fica à direita. A própria imagem também preenche o fundo por meio de um canvas de baixa resolução. Um gradiente horizontal dá contraste aos metadados sobrepostos. Apenas as imagens da página visível são solicitadas.
 
 No protótipo aprovado na LG C3, a faixa promocional mediu 111 px e os cards de eventos mediram 288 px. As miniaturas da primeira fileira de lives permaneceram visíveis no viewport de 1920 × 1080. As imagens dos eventos foram decodificadas em 1600 × 900. Em testes com bloqueio isolado de cada fonte, a outra seção e a listagem de lives continuaram disponíveis.
 
 ## Categorias
 
-A versão oficial para TV consultou `/api/v1/livestreams` por categoria ao avançar pela página inicial. Uma prova anterior também confirmou `category_id` e `language=pt` na LG C3. A API pública de categorias exige OAuth. Para manter a descoberta anônima, o KickLeaf usa os IDs e nomes de categoria vindos da primeira página de 24 transmissões em português, ordenada por audiência decrescente. A ordem das categorias segue a primeira ocorrência nesse recorte e exibe até oito categorias. [Inicial oficial para TV](https://webos.kick.com/) · · [API pública](https://docs.kick.com/llms.txt)
-
-A primeira fileira começa ao avançar verticalmente até **Explorar categorias**. Cada novo avanço carrega uma única fileira de quatro colunas. Quando a página inicial já trouxe quatro transmissões para a categoria, o app as reutiliza. Para completar uma fileira, faz uma consulta com `category_id`, `language=pt` e `limit=4`. Resultados que não pertencem à categoria ou não estão em português são descartados. Uma falha na consulta filtrada conserva os itens da página inicial para aquela categoria. Uma falha no carregamento da página inicial oferece nova tentativa e mantém a listagem geral utilizável. O retorno do player restaura o card escolhido na categoria.
+O KickLeaf deriva até oito categorias dos IDs e rótulos encontrados no primeiro recorte de lives carregado. A primeira fileira aparece ao avançar até **Explorar categorias**. Cada novo avanço acrescenta uma fileira de até quatro cards. Com o recorte em português, uma fileira incompleta pode receber um complemento com `category_id`, `language=pt` e `limit=4`. O app descarta os resultados fora do recorte esperado e mantém as lives que já tinha quando o complemento falha. O retorno do player restaura o card escolhido na categoria.
 
 ## Volume adicional
 
 | Operação | Limite do cliente |
 | --- | --- |
-| Histórico | Até cinco GETs de perfil por atualização, em sequência e somente para observações vencidas. Uma entrada recém-reproduzida ou confirmada pela listagem pode dispensar a consulta. |
 | Promoções | Um GET da página inicial ao abrir ou voltar após o cache de 15 minutos. O HTML é limitado a 1 MiB decodificado. As imagens carregam conforme a faixa é exibida. |
 | Eventos | Um GET independente da lista ao vivo. Respostas válidas ficam em cache por cinco minutos. A atualização em primeiro plano é verificada no ciclo de dois minutos. Até duas imagens montadas por página. |
-| Categorias | Um GET de 24 lives em português ao iniciar a exploração e até um GET de quatro lives por fileira que precise de complemento. Até oito imagens por fileira, carregadas ao entrar na área visível. |
+| Categorias | Reutiliza a página de lives quando o filtro coincide. O recorte em português pode pedir até um GET adicional por fileira que precise de complemento. Até oito imagens por fileira, carregadas ao entrar na área visível. |
 | Durante a reprodução | Consultas da inicial ficam suspensas. O player continua com seu fluxo próprio de reprodução e chat. |
 
-## Validação da evolução na LG C3
+## Validação histórica do protótipo na LG C3
 
 Em 28 de novembro de 2026, a prova usou um IPK com ID separado na OLED55C3PSA, firmware 33.31.68 e Chromium 120.0.6099.270. A descoberta roda no navegador da TV. O serviço de chat existente continua no runtime Node.js 16.20.2, identificado na prova anterior.
 

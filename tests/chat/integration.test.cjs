@@ -15,7 +15,7 @@ async function setup({streamInfo = {}, width = 1920, height = 1080} = {}){
    fixture.fetches.push(url);if(url.startsWith('https://kick.com/api/v2/channels/'))return new Response(JSON.stringify({data:{playback_url:'https://test.playback.live-video.net/master.m3u8',...${JSON.stringify(streamInfo)}}}));return new Response('#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720\\n720.m3u8\\n');};
  })();`});
  await installSDK(page);
- for(const name of ['chat-ui.js','joint-telemetry.js','channel.js','native-api.js','hls-manifest.js','kick-http.js','discovery-api.js','direct-api.js','video-stats.js','video-stats-panel.js','stream-info.js','event-home.js','discovery-home.js','embed-player.js','native-hls.js'])await page.addScriptTag({path:path.join(BASE,'app',name)});
+ for(const name of ['chat-ui.js','joint-telemetry.js','channel.js','native-api.js','hls-manifest.js','kick-http.js','kick-languages.js','kick-language.js','discovery-api.js','discovery-manager.js','discovery-preferences.js','direct-api.js','video-stats.js','video-stats-panel.js','stream-info.js','event-home.js','discovery-home.js','embed-player.js','native-hls.js'])await page.addScriptTag({path:path.join(BASE,'app',name)});
  return {page,outbound};
 }
 async function watch(page,channel='yoda'){await page.fill('#channel',channel);await page.click('#watch');await page.waitForSelector('video');await page.waitForFunction(()=>!document.getElementById('notice').hidden===false);}

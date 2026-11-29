@@ -60,7 +60,7 @@ No cabeçalho da tela inicial, digite o slug ou a URL do canal e selecione **Ass
 
 Se você já tem o KickTV Alpha instalado, o webOS instala o KickLeaf (`com.kickleaf.client`) como outro aplicativo. O KickLeaf começa com as configurações padrão.
 
-A tela inicial carrega promoções, eventos ativos e transmissões automaticamente. Selecione **Ao vivo** para ir direto à listagem. [Condições de uso e roteiro de validação](docs/DESCOBERTA.md)
+A tela inicial carrega promoções, eventos ativos e transmissões no idioma da TV automaticamente. Selecione **Ao vivo** para ir direto à listagem. [Condições de uso e roteiro de validação](docs/DESCOBERTA.md)
 
 ## Matriz de compatibilidade
 
