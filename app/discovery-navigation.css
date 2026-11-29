@@ -1,0 +1,218 @@
+.discovery-home {
+  overflow-anchor: none;
+}
+#discovery-pane:focus { outline: none; }
+.discovery-home #navigation-launcher {
+  position: fixed;
+  z-index: 4;
+  left: .45vw;
+  bottom: max(24px,3vh);
+  display: grid;
+  place-items: center;
+  width: clamp(36px,2.1vw,58px);
+  aspect-ratio: 1;
+  padding: 0;
+  border-color: transparent;
+  background: var(--oled-card);
+  color: var(--oled-muted);
+  opacity: .82;
+}
+.discovery-home #navigation-launcher:is(:hover,:focus) {
+  color: var(--oled-text);
+  opacity: 1;
+}
+.discovery-home #navigation-launcher:focus {
+  outline: 2px solid var(--oled-text);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+#navigation-launcher[inert] { visibility: hidden; }
+#navigation-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--oled-motion) ease-out, visibility 0s var(--oled-motion);
+}
+#navigation-layer.is-open {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+.navigation-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,#050605 0%,rgba(5,6,5,.96) 14%,rgba(5,6,5,.53) 43%,rgba(5,6,5,.23) 100%);
+}
+.navigation-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(24px,3.2vh,58px);
+  width: clamp(230px,20vw,462px);
+  height: 100%;
+  padding: var(--home-section-gap) clamp(20px,2.15vw,50px);
+  background: linear-gradient(90deg,#050605 84%,rgba(5,6,5,.95));
+  transform: translateX(-100%);
+  transition: transform var(--oled-motion) ease-out;
+}
+#navigation-layer.is-open .navigation-panel { transform: translateX(0); }
+#navigation-menu { display: grid; gap: clamp(8px,1vh,18px); }
+#navigation-menu button {
+  display: flex;
+  align-items: center;
+  gap: .72em;
+  width: 100%;
+  min-height: 2.4em;
+  padding: .55em .65em;
+  border: 1px solid transparent;
+  border-radius: calc(var(--oled-radius) * .72);
+  background: transparent;
+  color: var(--oled-text);
+  font-size: clamp(19px,1.56vw,45px);
+  font-weight: 600;
+  text-align: left;
+}
+#navigation-menu button:hover { background: #111513; }
+#navigation-menu button:focus {
+  outline: none;
+  box-shadow: none;
+  border-color: #e8eeeb;
+  background: #262d29;
+}
+#navigation-menu button[aria-current="page"] { color: var(--oled-accent); }
+.navigation-icon {
+  display: block;
+  width: 1.17em;
+  height: 1.17em;
+  fill: currentColor;
+  flex: none;
+}
+.discovery-home #message:not(:empty) {
+  position: fixed;
+  z-index: 3;
+  inset: var(--home-inset) var(--home-gutter) auto auto;
+  width: fit-content;
+  max-width: 85%;
+  padding: var(--home-inset);
+  border: 1px solid var(--oled-border);
+  border-radius: var(--oled-radius);
+  background: var(--oled-bg-secondary);
+  pointer-events: none;
+}
+.home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--home-gap);
+}
+.discovery-home .home-header #home-brand { margin: 0; }
+.discovery-home #native-form {
+  float: none;
+  display: grid;
+  max-width: 100%;
+  width: min(36vw,32em);
+  margin: 0 0 0 auto;
+}
+#discovery-pane { padding-top: var(--home-gap); }
+#home-recent { margin-top: var(--home-section-gap); }
+#recent-grid { margin-top: var(--home-gap); }
+
+.explore-heading { margin-bottom: var(--home-section-gap); }
+.explore-meta, .discovery-home .explore-status {
+  font-size: var(--home-body);
+  color: var(--oled-muted);
+  margin: .45em 0;
+}
+.explore-status:empty { display: none; }
+.explore-actions { display: flex; gap: var(--home-gap); margin-bottom: var(--home-gap); }
+.explore-actions [aria-pressed="true"] { color: var(--oled-accent); }
+.explore-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns),minmax(0,1fr));
+  gap: var(--home-gap);
+}
+.explore-grid[data-layout="streams"] { --columns: 5; }
+.explore-grid[data-layout="categories"] { --columns: 6; }
+.explore-grid[data-layout="events"] { --columns: 2; }
+.explore-grid .browse-card { align-self: start; }
+.discovery-home .explore-more { margin-block: var(--home-gap); }
+.catalog-art, .explore-category-art {
+  position: relative;
+  display: block;
+  background: var(--oled-bg-secondary);
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.explore-category-art {
+  float: right;
+  width: clamp(62px,5vw,128px);
+  border-radius: var(--oled-radius);
+}
+.explore-heading::after { display: block; clear: both; content: ""; }
+.catalog-art img, .explore-category-art img, .explore-event-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.catalog-details { display: grid; gap: .22em; padding: var(--home-inset); }
+.catalog-details strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.catalog-details span { color: var(--oled-muted); font-size: var(--home-small); }
+
+.discovery-home .explore-event {
+  display: grid;
+  align-items: end;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-height: 210px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--oled-border);
+  border-radius: var(--oled-radius);
+  background: var(--oled-bg-secondary);
+  text-align: left;
+}
+.explore-event-art, .explore-event-art::after { position: absolute; inset: 0; }
+.explore-event-art img { object-fit: cover; }
+.explore-event-art::after {
+  content: "";
+  background: linear-gradient(transparent 14%,rgba(0,0,0,.67) 56%,rgba(0,0,0,.98));
+}
+.explore-event-details {
+  position: relative;
+  display: grid;
+  gap: .32em;
+  padding: var(--home-section-gap);
+  color: var(--oled-text);
+}
+.explore-event-title, .explore-event-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.explore-event-title { margin: 0; font-size: var(--home-heading); -webkit-line-clamp: 2; }
+.explore-event-description { font-size: var(--home-body); -webkit-line-clamp: 3; }
+.explore-event-status, .explore-event .explore-meta {
+  color: #ebeceb;
+  font-size: var(--home-small);
+  margin: 0;
+}
+.discovery-home article.explore-event:focus {
+  outline: var(--oled-focus-width) solid var(--oled-accent);
+  outline-offset: var(--oled-focus-offset);
+}
+@media (prefers-reduced-motion: reduce) {
+  #navigation-layer, .navigation-panel { transition: none; }
+}

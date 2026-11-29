@@ -98,9 +98,10 @@
       cards,update,
       advance:step=>{
         const target = page+step;
-        if (target < 0 || target >= pageCount()) return;
+        if (target < 0 || target >= pageCount()) return false;
         page = target;
         render(step > 0 ? 0 : pageSize-1);
+        return true;
       }
     };
   }

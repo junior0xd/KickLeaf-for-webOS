@@ -7,13 +7,16 @@
   const {limits} = adapter;
   const categorySize = 4, maxCategories = 8, refreshPeriod = 120000;
   const empty = Object.freeze([]);
+  const explorePageLimit = 8, detailLimit = 4;
+  const makeResource = () => ({
+    items:empty, obtainedAt:null, expires:null, pending:null, error:null, revision:0,
+    deduplicated:0, cancelled:0, invalidations:0, failures:0
+  });
   const cancelled = () => Object.assign(new Error('Consulta cancelada.'),{code:'cancelled'});
 
   function create({now = Date.now, api = adapter.create({now}), preferences = null} = {}) {
-    const resources = Object.fromEntries(['live','categories','highlights','calendar'].map(name=>[name,{
-      items:empty, obtainedAt:null, expires:null, pending:null, error:null, revision:0,
-      deduplicated:0, cancelled:0, invalidations:0, failures:0
-    }]));
+    const resources = Object.fromEntries(['live','categories','highlights','calendar'].map(name=>[name,makeResource()]));
+    const explore = new Map();
     const live = resources.live, categories = resources.categories;
     let language = null, liveGoal = 0, categoryQueue = null;
     function newFeed(selection = null) {
@@ -34,8 +37,7 @@
       });
     }
 
-    function run(name, operation, result = value=>value) {
-      const resource = resources[name];
+    function run(resource, operation, result = value=>value) {
       if (resource.pending) {
         resource.deduplicated++;
         return resource.pending;
@@ -60,7 +62,7 @@
     }
 
     function cancel(name) {
-      for (const resource of name ? [resources[name]] : Object.values(resources)) {
+      for (const resource of name ? [resources[name]] : [...Object.values(resources),...explore.values()]) {
         if (resource.pending) resource.cancelled++;
         resource.pending = null;
       }
@@ -109,7 +111,7 @@
       const stale = snapshot('live').stale;
       if (!(refresh && stale) && (feed.done || feed.items.length >= target)) return Promise.resolve(snapshot('live'));
       liveGoal = target;
-      return run('live',async check=>{
+      return run(live,async check=>{
         // Commit a replacement chain only after its requested range is available.
         const restart = stale || feed.cursorInvalid;
         const chain = restart ? newFeed(feed.selection) : feed;
@@ -172,7 +174,7 @@
 
     function nextCategory() {
       if (!categoryQueue?.length && categoryQueue !== null) return Promise.resolve(null);
-      return run('categories',async check=>{
+      return run(categories,async check=>{
         const filtered = language === 'pt';
         if (!categoryQueue) {
           const source = filtered && feed.selection?.code !== language
@@ -225,10 +227,12 @@
     }
 
     function refreshSection(name, fetch) {
-      return run(name,async check=>{
+      const resource = resources[name];
+      if (resource.expires !== null && now() < resource.expires) return Promise.resolve(resource.items);
+      return run(resource,async check=>{
         const value = await fetch();
         check();
-        publish(resources[name],value.items,value.obtainedAt,value.expires);
+        publish(resource,value.items,value.obtainedAt,value.expires);
         return value.items;
       });
     }
@@ -246,6 +250,98 @@
         clearInterval(timer);
       };
     }
+
+    function queryResource(query) {
+      const key = query.id ? query.kind + ':' + query.id : query.kind;
+      let resource = explore.get(key);
+      explore.delete(key);
+      if (!resource) resource = {...makeResource(),...newFeed(),kind:query.kind,limited:false};
+      explore.set(key,resource);
+      const details = [...explore].filter(([,entry])=>['categoryStreams','eventStreams'].includes(entry.kind));
+      if (details.length > detailLimit) {
+        const evicted = details.find(([,entry])=>!entry.pending);
+        if (evicted) explore.delete(evicted[0]);
+      }
+      return resource;
+    }
+
+    const needsOrder = query => query.kind === 'global' || query.kind === 'categoryStreams';
+    function fetchExplore(query, cursor, reload) {
+      switch (query.kind) {
+        case 'global': return api.page({cursor,reload,scope:'global'});
+        case 'categoryStreams': return api.page({categoryId:query.id,cursor,reload,scope:'categoryStreams'});
+        case 'categoryDirectory': return api.categoryDirectory(cursor ?? 1,reload);
+        case 'liveEvents': return api.eventDirectory('live',cursor ?? '',reload);
+        case 'upcomingEvents': return api.eventDirectory('upcoming',cursor ?? '',reload);
+        case 'eventStreams': return api.eventStreams(query.id,cursor,reload);
+        default: throw new TypeError('Consulta de exploração desconhecida.');
+      }
+    }
+    function exploreView(resource) {
+      const {items,obtainedAt,expires,pending,error,done,issue,limited,pages} = resource;
+      return Object.freeze({items,obtainedAt,stale:expires !== null && now() >= expires,pending:!!pending,error,done,issue,limited,pages});
+    }
+    const inspectExplore = query => exploreView(queryResource(query));
+    function loadExplore(query, {more = false} = {}) {
+      const resource = queryResource(query);
+      const current = exploreView(resource);
+      // Refresh a stale first page on entry. Keep a longer explored snapshot intact while paging.
+      const refresh = current.stale && current.pages <= 1 && !more;
+      if (resource.pending) return run(resource);
+      if (current.pages && !refresh && !resource.cursorInvalid && (!more || current.done)) return Promise.resolve(current);
+      return run(resource,async check=>{
+        const restart = refresh || resource.cursorInvalid;
+        let page;
+        try { page = await fetchExplore(query,restart ? null : resource.cursor,resource.cursorInvalid); }
+        catch (error) {
+          check();
+          if (resource.cursor && error.code === 'http_400') {
+            resource.cursorInvalid = true;
+            resource.invalidations++;
+          }
+          throw error;
+        }
+        check();
+        const chain = restart ? newFeed() : resource;
+        const keys = new Set(chain.items.map(item=>String(item.slug ?? item.id)));
+        const streams = new Set(chain.items.map(item=>item.streamId).filter(value=>value != null).map(String));
+        const additions = [];
+        for (const item of page.items) {
+          if (query.kind === 'categoryStreams' && String(item.categoryId) !== query.id) continue;
+          if (query.kind === 'liveEvents' && item.phase !== 'live') continue;
+          if (query.kind === 'upcomingEvents' && item.phase !== 'pre') continue;
+          const key = String(item.slug ?? item.id);
+          const stream = item.streamId == null ? null : String(item.streamId);
+          if (keys.has(key) || (stream !== null && streams.has(stream))) continue;
+          keys.add(key);
+          if (stream !== null) streams.add(stream);
+          additions.push(item);
+        }
+        const items = [...chain.items,...additions];
+        if (needsOrder(query)) items.sort((a,b)=>(b.viewers ?? -1)-(a.viewers ?? -1));
+        const stalled = page.cursor !== null && (chain.cursors.has(page.cursor) || (!additions.length && chain.pages > 0));
+        chain.cursors.add(page.cursor);
+        resource.cursors = chain.cursors;
+        resource.cursor = page.cursor;
+        resource.cursorInvalid = false;
+        resource.pages = chain.pages + 1;
+        resource.issue = stalled ? 'pagination_stalled' : null;
+        resource.limited = !stalled && page.cursor !== null && resource.pages >= explorePageLimit;
+        resource.done = stalled || page.cursor === null || resource.limited;
+        publish(resource,Object.freeze(items),chain.obtainedAt ?? page.obtainedAt,chain.expires ?? page.expires);
+      },()=>exploreView(resource));
+    }
+
+    function cancelExplore(query, keepCalendar = false) {
+      const resource = queryResource(query);
+      const scope = ['liveEvents','upcomingEvents'].includes(query.kind) ? 'calendar' : query.kind;
+      if (resource.pending) resource.cancelled++;
+      resource.pending = null;
+      if (!keepCalendar || scope !== 'calendar') api.cancel(scope);
+    }
+
+    // Retain only the selected stream for playback, even if its directory expires while resolving HLS.
+    let selectedStream = null;
 
     function diagnostics() {
       const counters = api.metrics();
@@ -272,15 +368,21 @@
             invalidations:resource.invalidations,operationFailures:resource.failures
           }];
         })),
+        exploration:Object.fromEntries([...explore].map(([key,entry])=>[key,{
+          count:entry.items.length,pages:entry.pages,done:entry.done,issue:entry.issue,
+          pending:!!entry.pending,error:entry.error,deduplicated:entry.deduplicated,cancelled:entry.cancelled
+        }])),
         cache:{...api.stats(),metadata:counters.metadata}
       };
     }
 
     return {
       snapshot,ensureLive,nextCategory,setPreferences,setHomeLocale,cancel,diagnostics,
+      inspectExplore,loadExplore,cancelExplore,
+      selectStream: item => { selectedStream = item; },
       highlights:()=>refreshSection('highlights',api.highlights),
       events,observeEvents,
-      metadata:slug=>api.metadata(slug,feed.selection?.code) ?? (language === 'pt' && feed.selection?.code !== 'pt' ? api.metadata(slug,language) : null),
+      metadata:slug=>(selectedStream?.slug === slug ? selectedStream : null) ?? api.metadata(slug,feed.selection?.code) ?? (language === 'pt' && feed.selection?.code !== 'pt' ? api.metadata(slug,language) : null),
       stats:()=>({...api.stats(),live:live.items.length,categories:categories.items.length,
         categoryCards:categories.items.reduce((count,row)=>count + row.items.length,0),
         queuedCategoryCards:categoryQueue?.reduce((count,row)=>count + row.length,0) ?? 0})

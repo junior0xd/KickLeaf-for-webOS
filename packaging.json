@@ -24,6 +24,8 @@
     "discovery-home.js",
     "event-home.js",
     "discovery-home.css",
+    "discovery-navigation.js",
+    "discovery-navigation.css",
     "video-stats.js",
     "video-stats-panel.js",
     "phosphor-broadcast-fill.svg",

@@ -10,7 +10,7 @@
   var input = document.getElementById('channel');
   var watch = document.getElementById('watch');
   var discovery = window.KickDiscoveryManager.create();
-  var homeUI = window.KickDiscoveryHome.create({api: discovery, home: home, input: input, watch: watch, open: open});
+  var homeUI = window.KickDiscoveryNavigation.create({api: discovery, home: home, input: input, watch: watch, open: open});
   var preferences = window.KickDiscoveryPreferences.create({
     onChange: function (value) {
       if (discovery.setPreferences(value)) homeUI.resetCategories();
@@ -152,6 +152,7 @@
   function showHome(text) {
     window.dispatchEvent(new CustomEvent('kicktv-channel-left'));
     stop(); metadata = null; setViewMode(null, 'leave'); streamInfo.reset('');
+    discovery.selectStream(null);
     home.hidden = false; message.textContent = text || '';
     exitPending = false;
     homeUI.resume(true);
@@ -159,7 +160,10 @@
   function fail(text, stage) { log('failed', { stage: stage || 'playback', mode: mode }); showHome(text); }
   function fallback() {
     var url;
-    try { url = window.KickChannel.playerURL(input.value); }
+    try {
+      url = window.KickChannel.playerURL(input.value);
+      if (!home.hidden) homeUI.recordChannel(window.KickChannel.normalizeChannel(input.value));
+    }
     catch (error) { message.textContent = error.message; input.focus(); return; }
     homeUI.suspend();
     window.dispatchEvent(new CustomEvent('kicktv-channel-left'));
@@ -335,6 +339,7 @@
       var seed = data.playback.live ? discovery.metadata(channel) : null;
       var stream = window.KickDiscovery.merge(seed, data.stream);
       if (stream && stream.showViewerCount !== null) audienceAllowed = stream.showViewerCount;
+      if (newSelection) homeUI.recordChannel(channel, stream);
       metadata = data;
       streamInfo.update(window.KickDiscovery.cardInfo(stream));
       play('auto', newSelection);
@@ -390,8 +395,10 @@
       if (!event.repeat && playback) playback.toggle(code === 19 ? 'pause' : (code === 415 ? 'play' : null));
       return;
     }
+    if (!home.hidden && homeUI.menuKey(event)) { exitPending = false; return; }
     if (code === 461 || event.key === 'Escape') {
       event.preventDefault();
+      if (event.repeat) return;
       if (!menu.hidden) { menu.hidden = true; setSettingsVisible(true); qualityButton.focus(); }
       else if (!settingsPanel.hidden) closeSettings();
       else if (!controls.hidden) hideControls();
@@ -442,7 +449,8 @@
   });
   window.addEventListener('pagehide', function () {
     preferences.dispose();
-    streamInfo.hide();
+    window.dispatchEvent(new CustomEvent('kicktv-channel-left'));
+    stop();
     embed.close();
     homeUI.suspend();
   });
@@ -460,7 +468,6 @@
   });
   window.KickNativeDiagnostics = { snapshot: snapshot };
   log('mode_selected', { mode: mode, origin: window.location.origin, protocol: window.location.protocol });
-  homeUI.start.focus();
   window.KickHomeDiagnostics = {snapshot: homeUI.snapshot};
   homeUI.resume();
 }());

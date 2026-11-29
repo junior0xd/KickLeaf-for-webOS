@@ -17,7 +17,7 @@ test('abertura sem parâmetros descobre na Kick e inicia vídeo Direct HLS', asy
   await page.route(master,route=>route.fulfill({body:'#EXTM3U\n#EXTINF:4,\nsegment.ts',headers:{'Access-Control-Allow-Origin':'*'}}));
   await page.goto('/');
   await expect(page).toHaveURL(/native-hls.html$/);
-  await expect(page.locator('#home-start')).toBeFocused();
+  await expect(page.locator('#discovery-pane')).toBeFocused();
   await expect(page.locator('#home')).toHaveClass(/discovery-home/);
   await expect(page.locator('#browse')).toBeVisible();
   await expect(page.locator('#browse-status')).toHaveText('Nenhuma transmissão em Inglês encontrada.');
@@ -41,7 +41,7 @@ test('abertura sem parâmetros descobre na Kick e inicia vídeo Direct HLS', asy
   await page.keyboard.press('Escape');
   await expect(page.locator('#home')).toBeVisible();
   await expect(page.locator('#watch')).toBeFocused();
-  await expect(page.locator('#home-recent')).toHaveCount(0);
+  await expect(page.locator('#recent-grid button')).toHaveAttribute('data-slug','yetz');
 });
 
 test('parâmetros vazios usam Direct HLS e modo iframe explícito continua disponível', async ({page}) => {
@@ -63,7 +63,7 @@ test('a página que o webOS abre mostra o cabeçalho OLED antes do JavaScript', 
   try {
     await page.goto('/'+main,{waitUntil:'commit'});
     await expect(page.locator('#home')).toHaveCSS('display','block');
-    await expect(page.locator('#home-nav')).toBeVisible();
+    await expect(page.locator('.home-header')).toBeVisible();
     await expect(page.locator('#home-brand')).toHaveJSProperty('complete',true);
     expect(await page.locator('#home-brand').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
     await expect(page.locator('#channel')).toBeVisible();
@@ -71,5 +71,5 @@ test('a página que o webOS abre mostra o cabeçalho OLED antes do JavaScript', 
   } finally {
     release();
   }
-  await expect(page.locator('#home-start')).toBeFocused();
+  await expect(page.locator('#discovery-pane')).toBeFocused();
 });

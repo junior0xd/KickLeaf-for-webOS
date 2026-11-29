@@ -7,13 +7,14 @@
   const endpoint = 'https://web.kick.com/api/v1/livestreams';
   const web = new URL(endpoint).origin;
   const profileOrigin = 'https://kick.com';
-  const calendarURL = new URL('/api/v1/events/browse?status=live&cursor=&display_language=pt',web);
   const homepage = new URL('/',profileOrigin);
   const highlightsTTL = 900000, eventsTTL = 300000, failureTTL = 60000;
   const images = ['images.kick.com','files.kick.com','cdn.kick.com'];
   const text = (value, max) => typeof value === 'string' && value.trim() ? value.trim().slice(0,max) : null;
   const integer = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   const id = value => integer(value) ?? (typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value) ? value : null);
+  const categoryId = value => /^[1-9]\d{0,15}$/.test(String(value)) ? String(value) : null;
+  const eventSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,127}$/.test(value) ? value : null;
   const slug = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,25}$/.test(value) ? value.toLowerCase() : null;
   function imageURL(value, sizedThumbnail = false) {
     if (typeof value !== 'string' || value.length > 2048) return null;
@@ -24,7 +25,7 @@
           /^\/api\/v1\/channels\/\d+\/thumbnail\.jpeg$/.test(url.pathname) &&
           (!url.search || (sizedThumbnail && /^\?height=(160|360|480|720|1080)$/.test(url.search)))) ||
           (url.hostname === 'content.kick.com' && !url.search &&
-            /^\/public\/events\/banners\/[a-f0-9-]{36}\.(?:png|jpe?g|webp)$/i.test(url.pathname))) return url.href;
+            /^\/public\/events\/(?:promo\/)?banners\/[a-f0-9-]{36}\.(?:png|jpe?g|webp)$/i.test(url.pathname))) return url.href;
     } catch (_) { /* An unavailable image leaves the card placeholder. */ }
     return null;
   }
@@ -125,31 +126,40 @@
     }
     return items;
   }
-  function calendarHighlights(raw) {
-    const rows = raw?.data?.events;
-    if (!Array.isArray(rows) || rows.length > 100) throw failure('invalid_contract','Formato dos eventos desconhecido.');
-    const seen = new Set(), items = [];
-    for (const event of rows) {
-      if (event?.phase !== 'live' || event.is_draft !== false) continue;
-      const image = event.assets?.promo_banner;
-      const validImage = typeof image === 'string' &&
-        /^https:\/\/content\.kick\.com\/public\/events\/promo\/banners\/[a-f0-9-]{36}\.(?:png|jpe?g|webp)$/i.test(image);
-      const key = id(event.id);
-      const identity = String(key);
-      const title = text(event.translated_title,160) ?? text(event.title,160);
-      if (!validImage || key === null || !title || seen.has(identity)) continue;
-      seen.add(identity);
-      items.push({id:key,image,title,viewers:integer(event.view_count),
-        description:text(event.translated_description,600) ?? text(event.description,600),
-        category:text(event.category?.name,100), start:timestamp(event.start_time), end:timestamp(event.end_time)});
-      if (items.length === 6) break;
-    }
+  function checkedCursor(value) {
+    if (value == null || value === '') return null;
+    if (typeof value !== 'string' || value.length > 2048) throw failure('invalid_contract','Cursor inválido.');
+    return value;
+  }
+  function parseRows(rows, maximum, convert, allowFilteredEmpty = false) {
+    if (!Array.isArray(rows) || rows.length > maximum) throw failure('invalid_contract','Formato da listagem desconhecido.');
+    const items = rows.map(convert).filter(Boolean);
+    if (!allowFilteredEmpty && rows.length && !items.length) throw failure('invalid_contract','A lista não trouxe registros válidos.');
     return items;
+  }
+  function normalizeEvent(event) {
+    const key = id(event?.id);
+    const title = text(event?.translated_title,160) ?? text(event?.title,160);
+    if (key === null || !title || event.is_draft !== false || !['live','pre','post'].includes(event.phase)) return null;
+    const promo = imageURL(event.assets?.promo_banner);
+    return {
+      id:key, slug:eventSlug(event.slug), phase:event.phase, promo, image:promo ?? imageURL(event.assets?.banner), title,
+      viewers:integer(event.view_count), streams:integer(event.num_livestreams),
+      description:text(event.translated_description,600) ?? text(event.description,600),
+      category:text(event.category?.name,100), start:timestamp(event.start_time), end:timestamp(event.end_time)
+    };
+  }
+  function normalizeCategory(row) {
+    const key = categoryId(row?.id), name = text(row?.name,120);
+    if (!key || !name) return null;
+    const art = thumbnail({src:row.banner?.url,srcset:row.banner?.responsive});
+    return {id:key,name,viewers:integer(row.viewers),art};
   }
   function create({request = http.request, now = Date.now, parsePromotions = parseHighlights} = {}) {
     const pages = new Map(), channels = new Map(), promotions = new Map(), calendar = new Map();
+    const categoryPages = new Map(), eventStreamPages = new Map();
     const active = new Map(), retryAt = new Map(), denied = new Map();
-    const scopes = ['live','categories','highlights','calendar'];
+    const scopes = ['live','categories','highlights','calendar','global','categoryStreams','categoryDirectory','eventStreams'];
     const metrics = Object.fromEntries(scopes.map(scope=>[scope,{
       httpStarted:0,httpResponses:0,httpNonOk:0,succeeded:0,failures:0,cacheHits:0,cacheMisses:0,
       cachedFailures:0,deduplicated:0,cancelled:0,requestInvalidations:0,cacheExpired:0,evictions:0,blocked:0
@@ -182,7 +192,7 @@
         pending.controller.abort();
       }
     }
-    function fetchCached(url, {cache,capacity,ttl,parse,rateGroup,scope,circuit,retryDelay,requestOptions}) {
+    function fetchCached(url, {cache,capacity,ttl,parse,rateGroup,scope,circuit,retryDelay,requestOptions,reload = false}) {
       const key = url.href;
       const counts = metrics[scope];
       const inflight = active.get(key);
@@ -190,6 +200,7 @@
         counts.deduplicated++;
         return inflight.promise;
       }
+      if (reload && cache.delete(key)) counts.requestInvalidations++;
       const cached = read(cache,key,()=>{ counts.cacheExpired++; });
       if (cached) {
         counts.cacheHits++;
@@ -248,10 +259,10 @@
 
     function metadataKey(language, value) { return `pt:${language ?? ''}:${value}`; }
 
-    function page({language = null, categoryId = null, size = limits.pageSize, cursor = null, reload = false, scope:source = null} = {}) {
+    function page({language = null, categoryId:category = null, size = limits.pageSize, cursor = null, reload = false, scope:source = null} = {}) {
       const url = new URL(endpoint);
       const pageSize = Number.isSafeInteger(size) && size > 0 && size <= limits.pageSize ? size : limits.pageSize;
-      const validCategory = /^[1-9]\d{0,15}$/.test(String(categoryId)) ? String(categoryId) : null;
+      const validCategory = categoryId(category);
       const contentLanguage = languageCatalog.exact(language)?.code ?? null;
       url.searchParams.set('limit',String(pageSize));
       url.searchParams.set('sort','viewer_count_desc');
@@ -260,16 +271,15 @@
       if (validCategory) url.searchParams.set('category_id',validCategory);
       if (cursor) url.searchParams.set('after',cursor);
       const scope = source ?? (validCategory ? 'categories' : 'live');
-      if (reload && pages.delete(url.href)) metrics[scope].requestInvalidations++;
       return fetchCached(url,{
         cache:pages,capacity:limits.cachedPages,ttl:limits.ttl,rateGroup:'directory',
-        scope,
-        circuit:scope === 'categories' && contentLanguage ? 'filteredDirectory' : null,
+        scope,reload,
+        circuit:scope === 'categories' && contentLanguage ? 'filteredDirectory' :
+          ['global','categoryStreams'].includes(scope) ? scope : null,
         parse(response,obtainedAt) {
           const data = response?.data, rows = data?.livestreams;
-          const next = data?.pagination?.next_cursor ?? null;
-          if (!Array.isArray(rows) || rows.length > pageSize ||
-              (next !== null && (typeof next !== 'string' || next.length > 2048))) {
+          const next = checkedCursor(data?.pagination?.next_cursor);
+          if (!Array.isArray(rows) || rows.length > pageSize) {
             throw failure('invalid_contract','Formato da listagem desconhecido.');
           }
           const items = rows.map(row => normalize(row,null,obtainedAt)).filter(Boolean);
@@ -295,14 +305,71 @@
         requestOptions:{type:'html',maxBytes:1048576}
       });
     }
-    function liveEventHighlights() {
-      return fetchCached(calendarURL,{
-        cache:calendar,capacity:1,ttl:eventsTTL,rateGroup:'calendar',scope:'calendar',
-        circuit:'calendar',retryDelay:failureTTL,parse:raw=>({items:calendarHighlights(raw)})
+    function categoryDirectory(pageNumber = 1, reload = false) {
+      const url = new URL('/api/v1/subcategories',profileOrigin);
+      url.searchParams.set('limit',String(limits.pageSize));
+      url.searchParams.set('page',String(pageNumber));
+      return fetchCached(url,{
+        cache:categoryPages,capacity:8,ttl:eventsTTL,rateGroup:'categoryDirectory',scope:'categoryDirectory',
+        circuit:'categoryDirectory',retryDelay:failureTTL,reload,
+        parse(raw) {
+          if (raw?.current_page !== pageNumber) throw failure('invalid_contract','Página de categorias inesperada.');
+          const items = parseRows(raw.data,limits.pageSize,normalizeCategory);
+          // The backend sometimes returns internal hosts in these links. Only use the local page number.
+          const cursor = raw.next_page_url && (!Number.isSafeInteger(raw.last_page) || pageNumber < raw.last_page)
+            ? pageNumber + 1 : null;
+          return {items,cursor};
+        }
+      });
+    }
+    function eventDirectory(status = 'live', cursor = '', reload = false) {
+      if (!['live','upcoming'].includes(status)) throw failure('invalid_contract','Estado do evento inválido.');
+      const url = new URL('/api/v1/events/browse',web);
+      url.search = new URLSearchParams({status,cursor,display_language:'pt'});
+      return fetchCached(url,{
+        cache:calendar,capacity:10,ttl:eventsTTL,rateGroup:'calendar',scope:'calendar',
+        circuit:'calendar',retryDelay:failureTTL,reload,
+        parse:raw=>({items:parseRows(raw?.data?.events,100,normalizeEvent,true),cursor:checkedCursor(raw?.data?.next_cursor)})
+      });
+    }
+    const homeEvents = new WeakMap();
+    async function liveEventHighlights() {
+      const page = await eventDirectory();
+      if (!homeEvents.has(page)) {
+        const seen = new Set();
+        const items = [];
+        for (const item of page.items) {
+          if (item.phase !== 'live' || !item.promo || seen.has(String(item.id))) continue;
+          seen.add(String(item.id));
+          const {id,title,description,category,start,end,viewers} = item;
+          items.push(Object.freeze({id,title,description,category,start,end,viewers,image:item.promo}));
+          if (items.length === 6) break;
+        }
+        homeEvents.set(page,Object.freeze({...page,items:Object.freeze(items)}));
+      }
+      return homeEvents.get(page);
+    }
+    function eventStreams(key, cursor = null, reload = false) {
+      if (!eventSlug(key)) throw failure('invalid_contract','Identificador do evento inválido.');
+      const url = new URL('/api/v1/events/' + key + '/streams',web);
+      if (cursor !== null) url.searchParams.set('cursor',cursor);
+      url.searchParams.set('display_language','pt');
+      return fetchCached(url,{
+        cache:eventStreamPages,capacity:8,ttl:limits.ttl,rateGroup:'calendar',scope:'eventStreams',
+        circuit:'eventStreams',retryDelay:failureTTL,reload,
+        parse(raw,obtainedAt) {
+          const rows = raw?.data?.streams;
+          if (!Array.isArray(rows) || rows.length > 100) throw failure('invalid_contract','Formato dos canais do evento desconhecido.');
+          const items = parseRows(rows.filter(row=>row?.livestream),100,row=>{
+            return normalize({...row.livestream,channel:{...row.channel,username:row.user?.username,
+              profile_pic:row.user?.profile_picture_url}},null,obtainedAt);
+          });
+          return {items,cursor:checkedCursor(raw.data?.next_cursor)};
+        }
       });
     }
     return {
-      page,cancel,highlights,liveEventHighlights,
+      page,cancel,highlights,liveEventHighlights,categoryDirectory,eventDirectory,eventStreams,
       metadata(value, language = null) {
         const entry = read(channels,metadataKey(language,slug(value)),()=>{ metadataMetrics.expired++; });
         metadataMetrics[entry ? 'hits' : 'misses']++;
@@ -314,7 +381,7 @@
         }])),
         metadata:{...metadataMetrics}
       }),
-      stats: () => ({pages:pages.size,channels:channels.size,active:active.size,highlights:promotions.size,events:calendar.size})
+      stats: () => ({pages:pages.size,channels:channels.size,active:active.size,highlights:promotions.size,events:calendar.size,categoryPages:categoryPages.size,eventStreamPages:eventStreamPages.size})
     };
   }
   const api = {create,normalize,merge,cardInfo,imageURL,limits};

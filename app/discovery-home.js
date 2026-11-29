@@ -22,9 +22,49 @@
     return node;
   }
 
+  function makeStreamCard(item, mountMedia, setMedia) {
+    const button = element('button','browse-card');
+    button.type = 'button';
+    button.dataset.slug = item.slug;
+    button.kickStream = item.state === 'live' ? item : null;
+    const name = item.name || item.slug;
+    const media = element('span','browse-thumbnail');
+    const thumb = image();
+    const showCount = item.showViewerCount === true && item.viewers !== null;
+    const badge = element('span','browse-live',showCount ? compact.format(item.viewers) : 'Ao vivo');
+    if (showCount) {
+      badge.setAttribute('role','img');
+      badge.setAttribute('aria-label',`Ao vivo, ${number.format(item.viewers)} ${item.viewers === 1 ? 'espectador' : 'espectadores'}`);
+    }
+    media.append(thumb);
+    if (item.state === 'live') media.append(badge);
+    const avatarFrame = element('span','browse-avatar',name.charAt(0).toUpperCase());
+    avatarFrame.setAttribute('aria-hidden','true');
+    const avatar = image();
+    avatarFrame.append(avatar);
+    const title = element('span','browse-title',item.title || name);
+    title.title = title.textContent;
+    const details = element('span','browse-text');
+    details.append(element('span','browse-name',name),title,element('span','browse-category',item.category));
+    const byline = element('span','browse-details');
+    byline.append(avatarFrame,details);
+    button.append(media,byline);
+    mountMedia(button,()=>{
+      const variants = item.thumbnail?.variants;
+      const width = button.clientWidth * Math.min(root.devicePixelRatio || 1,1.25);
+      setMedia(thumb,variants?.find(variant=>variant.width >= width)?.url ??
+        variants?.[variants.length-1]?.url ?? item.thumbnail?.src);
+      setMedia(avatar,item.avatar);
+    });
+    return button;
+  }
+
   function create({api,home,input,watch,open}) {
     const byId = id => document.getElementById(id);
-    const start = byId('home-start'), live = byId('home-live'), browseTitle = byId('browse-title');
+    const start = byId('discovery-pane'), browseTitle = byId('browse-title');
+    const recent = byId('home-recent'), recentGrid = byId('recent-grid');
+    const recentItems = [];
+    let recentDirty = false;
     const grid = byId('browse-grid'), status = byId('browse-status');
     const position = byId('browse-position'), browsePagination = byId('browse-pagination'), retry = byId('browse-retry');
     const previous = byId('browse-prev'), next = byId('browse-next');
@@ -88,39 +128,19 @@
       }
     }
 
-    function makeCard(item) {
-      const button = element('button','browse-card');
-      button.type = 'button';
-      button.dataset.slug = item.slug;
-      const name = item.name || item.slug;
-      const media = element('span','browse-thumbnail');
-      const thumb = image();
-      const showCount = item.showViewerCount === true && item.viewers !== null;
-      const badge = element('span','browse-live',showCount ? compact.format(item.viewers) : 'Ao vivo');
-      if (showCount) {
-        badge.setAttribute('role','img');
-        badge.setAttribute('aria-label',`Ao vivo, ${number.format(item.viewers)} ${item.viewers === 1 ? 'espectador' : 'espectadores'}`);
-      }
-      media.append(thumb,badge);
-      const avatarFrame = element('span','browse-avatar',name.charAt(0).toUpperCase());
-      avatarFrame.setAttribute('aria-hidden','true');
-      const avatar = image();
-      avatarFrame.append(avatar);
-      const title = element('span','browse-title',item.title || name);
-      title.title = title.textContent;
-      const details = element('span','browse-text');
-      details.append(element('span','browse-name',name),title,element('span','browse-category',item.category));
-      const byline = element('span','browse-details');
-      byline.append(avatarFrame,details);
-      button.append(media,byline);
-      mountMedia(button,()=>{
-        const variants = item.thumbnail?.variants;
-        const width = button.clientWidth * Math.min(root.devicePixelRatio || 1,1.25);
-        setMedia(thumb,variants?.find(variant=>variant.width >= width)?.url ??
-          variants?.[variants.length-1]?.url ?? item.thumbnail?.src);
-        setMedia(avatar,item.avatar);
-      });
-      return button;
+    const makeCard = item => makeStreamCard(item,mountMedia,setMedia);
+
+    function renderRecent() {
+      recent.hidden = recentItems.length === 0;
+      const oldFocus = recentGrid.contains(document.activeElement) ? document.activeElement.dataset.slug : null;
+      const savedSlug = recentGrid.contains(selected) ? selected.dataset.slug : null;
+      unmountMedia(recentGrid);
+      const buttons = recentItems.map(makeCard);
+      recentGrid.replaceChildren(...buttons);
+      buttons.forEach(observeMedia);
+      if (savedSlug) selected = buttons.find(button=>button.dataset.slug === savedSlug) ?? start;
+      if (oldFocus) (buttons.find(button=>button.dataset.slug === oldFocus) || start).focus({preventScroll:true});
+      recentDirty = false;
     }
 
     function updatePosition() {
@@ -150,7 +170,7 @@
         grid.replaceChildren(track);
         cards.forEach(observeMedia);
         if (previousFocus && focusIndex === null) {
-          (cards.find(card=>card.dataset.slug === previousFocus) || cards[0] || live).focus({preventScroll:true});
+          (cards.find(card=>card.dataset.slug === previousFocus) || cards[0] || start).focus({preventScroll:true});
         }
         if (firstGridMs === null && cards.length) firstGridMs = Math.round(performance.now()-started);
       }
@@ -197,7 +217,7 @@
         const stillFocused = anchor && document.activeElement === anchor;
         if (hasGroup(target,state) && (stillFocused || !cards.length)) showGroup(target,stillFocused ? 0 : null);
         else showGroup(Math.min(group,Math.max(0,Math.ceil(state.items.length/groupSize)-1)),null);
-        if (document.activeElement === retry) (cards[lastLive] || live).focus();
+        if (document.activeElement === retry) (cards[lastLive] || start).focus();
         retry.hidden = true;
         status.textContent = !state.items.length ? `Nenhuma transmissão em ${state.selection.name} encontrada.` :
           state.issue ? 'A Kick repetiu os resultados. A paginação foi encerrada.' : '';
@@ -233,7 +253,7 @@
       unmountMedia(slide);
       const item = banners[index];
       if (!item) {
-        if (document.activeElement === carousel) (cards[lastLive] || live).focus();
+        if (document.activeElement === carousel) (cards[lastLive] || start).focus();
         highlights.hidden = true;
         slide.replaceChildren();
         pagination.replaceChildren();
@@ -273,7 +293,7 @@
     const events = root.KickEventHome.create({
       section:byId('home-events'), row:byId('events-row'), pagination:byId('events-pagination'),
       element,image,mountMedia,observeMedia,unmountMedia,setMedia,renderPagination,
-      fallbackFocus:()=> (cards[lastLive] || live).focus()
+      fallbackFocus:()=> (cards[lastLive] || start).focus()
     });
 
     function showEvents(state) { events.update(state.items,state.stale); }
@@ -302,7 +322,7 @@
         const state = api.snapshot('categories');
         if (row && !state.items.includes(row)) return;
         renderCategories(state,!!row);
-        if (!row && document.activeElement === categoryMore) (cards[lastLive] || live).focus();
+        if (!row && document.activeElement === categoryMore) (cards[lastLive] || start).focus();
         categoryStatus.textContent = state.items.length ? '' : 'Nenhuma categoria ao vivo disponível.';
       } catch (error) {
         if (ticket !== generation || error.code === 'cancelled') return;
@@ -350,18 +370,18 @@
       browseTitle.textContent = `Transmissões em ${selection.name}`;
       failure = null;
       const focusedControl = [previous,next,retry].includes(document.activeElement);
-      if (selected && grid.contains(selected)) selected = live;
+      if (selected && grid.contains(selected)) selected = start;
       retry.hidden = true;
       retry.removeAttribute('aria-disabled');
       lastLive = 0;
       status.textContent = '';
       showGroup(0,null);
-      if (focusedControl) live.focus({preventScroll:true});
+      if (focusedControl) start.focus({preventScroll:true});
       resetCategories();
       if (active) void goTo(0,null);
     }
 
-    function suspend() {
+    function suspend(keepCalendar = false) {
       if (!active) return;
       if (!selected && home.contains(document.activeElement)) selected = document.activeElement;
       scrollTop = home.scrollTop;
@@ -375,7 +395,8 @@
       if (categoryStatus.textContent === 'Carregando categoria…') categoryStatus.textContent = '';
       retry.removeAttribute('aria-disabled');
       if (status.textContent.startsWith('Carregando')) status.textContent = '';
-      api.cancel();
+      if (keepCalendar) ['live','categories','highlights'].forEach(name=>api.cancel(name));
+      else api.cancel();
       observer?.disconnect();
       mountedMedia.forEach(clearSources);
     }
@@ -386,6 +407,7 @@
       scheduleHighlight();
       renderCategories(api.snapshot('categories'));
       mountedMedia.forEach(observeMedia);
+      if (recentDirty) renderRecent();
       if (restore) {
         const target = selected?.isConnected && !selected.closest('[hidden]') ? selected : start;
         target.focus({preventScroll:true});
@@ -402,20 +424,12 @@
       const button = event.target.closest('button[data-slug]');
       if (!button || !active) return;
       selected = button;
+      api.selectStream(button.kickStream);
       input.value = button.dataset.slug;
       open();
     }
-    [grid,categoryRows].forEach(row=>row.addEventListener('click',select));
+    [grid,recentGrid,categoryRows].forEach(row=>row.addEventListener('click',select));
     grid.addEventListener('focusin',event=>{ lastLive = cards.indexOf(event.target); });
-    function focusStart() {
-      home.scrollTop = 0;
-      start.focus({preventScroll:true});
-      refreshSections();
-    }
-    start.addEventListener('click',()=>{
-      focusStart();
-      if (api.snapshot('live').stale) void goTo(group,null,true,true);
-    });
     categoryMore.addEventListener('click',()=>void loadCategory(true));
     function armCategoryScroll() { scrollArmed = !api.snapshot('categories').pending; }
     home.addEventListener('wheel',armCategoryScroll,{passive:true});
@@ -428,9 +442,6 @@
         void loadCategory();
       }
     },{passive:true});
-    live.addEventListener('click',()=>{
-      (cards[lastLive] || cards[0] || (canRetry() ? retry : live)).focus();
-    });
     previous.addEventListener('click',()=>void goTo(group-1));
     next.addEventListener('click',()=>void goTo(group+1));
     retry.addEventListener('click',()=>{
@@ -439,13 +450,13 @@
 
     function arrow(code) {
       const focused = document.activeElement;
-      if (![37,38,39,40].includes(code) || (focused === input && (code === 37 || code === 39))) return false;
+      if (focused === input && (code === 37 || code === 39)) return false;
       const isHorizontal = code === 37 || code === 39;
-      const header = [start,live,input,watch];
+      const form = [input,watch];
       const liveRow = cards.length ? cards : canRetry() ? [retry] : [];
       const rows = [
-        header, highlights.hidden ? [] : [carousel], events.cards(),
-        liveRow, cards.length && canRetry() ? [retry] : [],
+        form, highlights.hidden ? [] : [carousel], events.cards(),
+        liveRow, cards.length && canRetry() ? [retry] : [], Array.from(recentGrid.children),
         ...Array.from(categoryRows.querySelectorAll('.category-grid'),row=>Array.from(row.children)),
         !categories.hidden && !categoryMore.hidden ? [categoryMore] : []
       ].filter(row=>row.length);
@@ -453,26 +464,30 @@
       const row = rows[rowIndex];
       const index = row?.indexOf(focused) ?? -1;
       const step = code === 37 || code === 38 ? -1 : 1;
-      if (!row) start.focus();
+      if (!row) {
+        if (code === 37) return false;
+        if (code === 40 || code === 39) watch.focus();
+      }
       else if (!isHorizontal) {
         const destination = rows[rowIndex+step];
         const column = destination === liveRow ? Math.max(0,lastLive) : Math.max(0,index);
-        const target = destination === header ? live : destination?.[Math.min(column,destination.length-1)];
-        if (row === header && (!target || target === categoryMore) && focused === input && code === 40) watch.focus();
-        else if (row === header && (!target || target === categoryMore) && focused === watch && code === 38) input.focus();
+        const target = destination?.[Math.min(column,destination.length-1)];
+        if (row === form && (!target || target === categoryMore) && focused === input && code === 40) watch.focus();
+        else if (row === form && (!target || target === categoryMore) && focused === watch && code === 38) input.focus();
         else if (target === categoryMore) {
           scrollArmed = false;
           categoryColumn = column;
           target.focus();
           void loadCategory();
         } else if (target) target.focus();
-      } else if (focused === carousel && banners.length > 1) {
-        showHighlight((highlightIndex + step + banners.length) % banners.length);
+      } else if (focused === carousel && banners.length > 1 && (step > 0 || highlightIndex > 0)) {
+        showHighlight((highlightIndex + step) % banners.length);
       } else if (row[index+step] && index >= 0) row[index+step].focus();
-      else if (events.cards().includes(focused)) events.advance(step);
-      else if (cards.includes(focused)) void goTo(group+step);
-      else if (focused === next && step < 0) cards[cards.length-1]?.focus();
+      else if (events.cards().includes(focused)) return events.advance(step) || step > 0;
+      else if (cards.includes(focused) && (step > 0 || group > 0)) void goTo(group+step);
+      else if (focused === next && step < 0 && cards.length) cards[cards.length-1].focus();
       else if (focused === previous && step > 0) cards[0]?.focus();
+      else if (step < 0) return false;
       return true;
     }
 
@@ -484,15 +499,17 @@
         if (!repeat) focused.click();
         return true;
       },
-      back: () => {
-        if (!home.contains(document.activeElement) || document.activeElement === start) return false;
-        focusStart();
-        return true;
-      },
-      start,
+      firstTarget: () => cards[0] ?? watch,
       suspend,
       resume,
-      clearSelection: () => { selected = watch; },
+      clearSelection: () => { selected = watch; api.selectStream(null); },
+      recordChannel(slug,stream) {
+        const index = recentItems.findIndex(item=>item.slug === slug);
+        if (index >= 0) recentItems.splice(index,1);
+        recentItems.unshift({...stream,slug,state:'recent',viewers:null,showViewerCount:false});
+        if (recentItems.length > groupSize) recentItems.pop();
+        recentDirty = true;
+      },
       resetCategories,
       updateLiveLanguage,
       snapshot: () => ({
@@ -501,5 +518,5 @@
         images:grid.querySelectorAll('img[src]').length,dom:home.querySelectorAll('*').length})
     };
   }
-  root.KickDiscoveryHome = {create};
+  root.KickDiscoveryHome = {create,makeStreamCard};
 }(window));

@@ -2,6 +2,18 @@
 
 Os resultados abaixo pertencem às versões, aos dispositivos e aos cenários descritos. Os [relatórios experimentais sanitizados](experiments/reports/README.md) guardam os hashes dos originais e incluem resultados negativos. Os pacotes experimentais 0.3.x citados nesses relatórios têm identidades próprias. Os documentos completos anteriores à consolidação permanecem disponíveis na árvore da tag `v0.2.8`.
 
+## v0.3.6
+
+- Adiciona um menu lateral ocultável. Use a seta esquerda na borda do conteúdo ou clique em **Abrir menu**. O foco e a rolagem são restaurados ao fechar o menu ou voltar da reprodução.
+- A tela **Ao Vivo** lista transmissões de todos os idiomas por audiência. **Categorias** abre as lives da categoria escolhida. **Eventos** reúne eventos ativos e programados e abre a lista de canais participantes quando disponível.
+- A tela inicial conserva o idioma da TV e mostra até cinco canais acessados na sessão. [Descoberta](docs/DESCOBERTA.md)
+
+### Release Notes
+
+- Added a hideable side menu with remote navigation that restores your place when you switch pages or return from playback.
+- Browse live streams across all languages, explore streams by category, and find live and upcoming events with participating channels where available.
+- The home screen shows up to five recently opened channels from your current session.
+
 ## v0.3.5
 
 - A tela inicial lista transmissões no idioma configurado na TV, em ordem de audiência. Inglês é usado quando não há um idioma compatível no catálogo da Kick.

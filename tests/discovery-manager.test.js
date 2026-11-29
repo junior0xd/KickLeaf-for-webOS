@@ -228,7 +228,7 @@ test('limita cadeias, filas de categorias, caches e contagens de ativos',async()
   for (let i = 0; i < 8; i++) await manager.nextCategory();
   assert.equal(await manager.nextCategory(),null);
   assert.deepEqual(manager.stats(),{
-    pages:6,channels:128,active:0,highlights:0,events:0,live:72,categories:8,categoryCards:32,queuedCategoryCards:0
+    pages:6,channels:128,active:0,highlights:0,events:0,live:72,categories:8,categoryCards:32,queuedCategoryCards:0,categoryPages:0,eventStreamPages:0
   });
   assert.equal(manager.snapshot('live').pages,3);
   assert.equal(manager.snapshot('live').done,true);
@@ -287,7 +287,7 @@ test('telemetria distingue HTTP, hits, misses, deduplicação, falhas e cancelam
   assert.deepEqual(sample.cache.metadata,{hits:1,misses:1,expired:1,evictions:0});
 });
 
-test('releitura por cache e ciclo de suspensão conservam a revisão do snapshot',async()=>{
+test('reutilização do snapshot válido conserva a revisão e dispensa consulta ao adaptador',async()=>{
   const {manager,time} = fixture(async url=>url.pathname.endsWith('browse') ?
     {data:{events:[event]}} : directory([channel(1)]));
   await Promise.all([manager.events(),manager.ensureLive()]);
@@ -299,7 +299,7 @@ test('releitura por cache e ciclo de suspensão conservam a revisão do snapshot
   assert.equal(after.resources.live.revision,before.resources.live.revision);
   assert.equal(after.resources.calendar.revision,before.resources.calendar.revision);
   assert.equal(after.resources.calendar.ageMs,1000);
-  assert.equal(after.resources.calendar.cacheHits,1);
+  assert.equal(after.resources.calendar.cacheHits,before.resources.calendar.cacheHits);
   assert.equal(after.resources.calendar.httpStarted,1);
 });
 

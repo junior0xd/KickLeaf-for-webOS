@@ -52,7 +52,7 @@ test('teclado virtual mantém posse das setas e do primeiro Voltar', async ({ pa
   await expect(page.locator('#message')).toHaveText('');
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('keyboardStateChange', { detail: { visibility: false } })));
   await page.keyboard.press('Escape');
-  await expect(page.locator('#home-start')).toBeFocused();
+  await expect(page.locator('#discovery-pane')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#message')).toContainText('novamente');
 });

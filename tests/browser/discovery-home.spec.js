@@ -43,6 +43,12 @@ async function press(page,key,count) {
   for(let i=0;i<count;i++) await page.keyboard.press(key);
 }
 
+async function enterHomeContent(page) {
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowDown');
+}
+
 test('cinco cards por grupo, tráfego sob demanda e restauração da live selecionada',async({page},testInfo)=>{
   await configure(page);
   const queries=[],images=[];
@@ -59,9 +65,9 @@ test('cinco cards por grupo, tráfego sob demanda e restauração da live seleci
   const cards=page.locator('#browse-grid .browse-card');
   const firstSlug=slug=>expect(cards.first()).toHaveAttribute('data-slug',slug);
   await expect(cards).toHaveCount(5);
-  await expect(page.locator('#home-start')).toBeFocused();
+  await expect(page.locator('#discovery-pane')).toBeFocused();
   await expect(page.locator('#home-highlights')).toBeHidden();
-  await expect(page.locator('#home-recent')).toHaveCount(0);
+  await expect(page.locator('#home-recent')).toBeHidden();
   await expect(page.locator('#browse-next')).toBeVisible();
   const bounds=await cards.evaluateAll(nodes=>nodes.map(node=>{
     const {x,right,y,width,height}=node.getBoundingClientRect();
@@ -86,7 +92,7 @@ test('cinco cards por grupo, tráfego sob demanda e restauração da live seleci
   expect(queries[0].language).toBe('pt');
   await expect(page.locator('#browse-title')).toHaveText('Transmissões em Português');
 
-  await page.keyboard.press('ArrowDown');
+  await enterHomeContent(page);
   await expect(cards.first()).toBeFocused();
   for(const first of [6,11,16]) {
     await press(page,'ArrowRight',5);
@@ -135,7 +141,7 @@ test('cinco cards por grupo, tráfego sob demanda e restauração da live seleci
   await expect(cards.last()).toBeFocused();
   await expect(cards.last()).toHaveAttribute('data-slug','canal25');
   await expect(page.locator('#browse-pagination span').nth(4)).toHaveClass('is-current');
-  await expect(page.locator('#home-recent,.recent-card')).toHaveCount(0);
+  await expect(page.locator('#recent-grid button')).toHaveAttribute('data-slug','canal25');
   expect(queries).toHaveLength(2);
   await expect.poll(()=>page.evaluate(()=>KickHomeDiagnostics.snapshot().images)).toBe(10);
   expect(images).toHaveLength(beforeOpen);
@@ -161,7 +167,7 @@ test('mantém o grupo visível durante falha, compartilha avanço pendente e ten
   await page.goto('/');
   const cards=page.locator('#browse-grid .browse-card');
   await expect(cards).toHaveCount(5);
-  await page.keyboard.press('ArrowDown');
+  await enterHomeContent(page);
   await press(page,'ArrowRight',20);
   await expect(page.locator('#browse-status')).toHaveText('Carregando mais transmissões…');
   expect(cursors).toEqual([null,'segunda']);
@@ -211,7 +217,7 @@ test('entrada por slug cancela a listagem pendente e restaura a descoberta',asyn
   expect(await page.evaluate(()=>KickHomeDiagnostics.snapshot().busy)).toBe(false);
   await page.keyboard.press('Escape');
   await expect(page.locator('#watch')).toBeFocused();
-  await expect(page.locator('#home-recent,.recent-card')).toHaveCount(0);
+  await expect(page.locator('#recent-grid button')).toHaveAttribute('data-slug','manual');
   await expect(page.locator('#browse-grid .browse-card')).toHaveCount(5);
 });
 
@@ -221,7 +227,7 @@ test('OK abre card e a negativa de audiência permanece durante atualização do
   await page.goto('/');
   const cards=page.locator('#browse-grid .browse-card');
   await expect(cards).toHaveCount(3);
-  await page.keyboard.press('ArrowDown');
+  await enterHomeContent(page);
   await page.keyboard.press('ArrowRight');
   await page.dispatchEvent('.browse-card:focus','keydown',{key:'Enter',keyCode:13});
   await expect(page.locator('video')).toHaveCount(1);
@@ -239,7 +245,8 @@ test('em 3840 × 2160 os cinco cards cabem e o formulário respeita o teclado da
   const cards=page.locator('#browse-grid .browse-card');
   await expect(cards).toHaveCount(5);
   for(const card of await cards.all()) await expect(card).toBeInViewport({ratio:1});
-  await press(page,'ArrowRight',2);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#channel')).toBeFocused();
   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('keyboardStateChange',{detail:{visibility:true}})));
   await page.keyboard.press('ArrowDown');
@@ -249,18 +256,22 @@ test('em 3840 × 2160 os cinco cards cabem e o formulário respeita o teclado da
   await expect(cards.first()).toBeFocused();
 });
 
-test('a listagem abre por padrão e Ao vivo leva o foco aos cards', async ({page})=>{
+test('a listagem abre por padrão e Ao Vivo confirma uma consulta global',async({page})=>{
   await configure(page);
-  let calls=0;
-  await page.route(listing+'**',r=>{calls++;return r.fulfill({headers,json:directory(items(1,5),null)});});
+  const calls=[];
+  await page.route(listing+'**',r=>{
+    calls.push(new URL(r.request().url()).searchParams.get('language'));
+    return r.fulfill({headers,json:directory(items(1,5),null)});
+  });
   await page.goto('/');
-  const cards=page.locator('#browse-grid .browse-card');
-  await expect(cards).toHaveCount(5);
-  await expect(page.locator('#home-start')).toBeFocused();
-  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#browse-grid .browse-card')).toHaveCount(5);
+  await expect(page.locator('#discovery-pane')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowDown');
+  expect(calls).toEqual(['pt']);
   await page.keyboard.press('Enter');
-  await expect(cards.first()).toBeFocused();
-  expect(calls).toBe(1);
+  await expect(page.locator('.explore-grid .browse-card').first()).toBeFocused();
+  expect(calls).toEqual(['pt',null]);
 });
 
 test('retornar de uma reprodução e aguardar atualização não consulta perfis de histórico',async({page})=>{
@@ -281,9 +292,10 @@ test('retornar de uma reprodução e aguardar atualização não consulta perfis
   await page.keyboard.press('Escape');
   await expect(page.locator('#watch')).toBeFocused();
   await page.clock.fastForward(120_000);
-  await page.locator('#home-start').click();
+  await page.locator('#navigation-launcher').click();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#browse-grid button')).toHaveCount(5);
-  await expect(page.locator('#home-recent,.recent-card')).toHaveCount(0);
+  await expect(page.locator('#recent-grid button')).toHaveAttribute('data-slug','manual');
   expect(profiles).toEqual([]);
 });
 
@@ -307,7 +319,7 @@ test('promos do CMS giram em faixa baixa e ignoram banners editoriais da inicial
   expect((await carousel.locator('#highlight-slide').boundingBox()).height).toBeLessThan(120);
   await expect(carousel.locator('button, a')).toHaveCount(0);
   expect(await page.evaluate(()=>window.upstreamScriptExecuted)).toBeUndefined();
-  await page.keyboard.press('ArrowDown');
+  await enterHomeContent(page);
   await expect(carousel).toBeFocused();
   await page.clock.fastForward(10000);
   await expect(carousel.locator('.promo-announcement')).toHaveText('Campanha B');
@@ -349,7 +361,7 @@ test('eventos mantêm ordem da API, dois cards por página e imagens sob demanda
   expect((await cards.nth(1).boundingBox()).height).toBe(box.height);
   const liveRow=await page.locator('#browse-grid').boundingBox();
   expect(1080-liveRow.y).toBeGreaterThan(120);
-  await page.keyboard.press('ArrowDown');
+  await enterHomeContent(page);
   await expect(cards.first()).toBeFocused();
   await press(page,'ArrowRight',2);
   await expect(cards.locator('h3')).toHaveText(['Evento 3','Evento 4']);
@@ -379,7 +391,8 @@ test('categorias vêm da descoberta e carregam uma fileira de quatro por avanço
   const main=page.locator('#browse-grid button');
   await expect(main).toHaveCount(5);
   expect(queries).toEqual([['pt',null,'24']]);
-  await press(page,'ArrowDown',2);
+  await enterHomeContent(page);
+  await page.keyboard.press('ArrowDown');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Categoria inédita A');
   await expect(rows.first().locator('button')).toHaveCount(4);
@@ -419,7 +432,7 @@ for (const {count,pages} of [{count:2,pages:[[1,2]]},{count:5,pages:[[1,2],[3,4]
     const cards=page.locator('#events-row .event-card');
     const pagination=page.locator('#events-pagination');
     await expect(cards).toHaveCount(2);
-    await page.keyboard.press('ArrowDown');
+    await enterHomeContent(page);
     for (const [index,ids] of pages.entries()) {
       await expect(cards.locator('h3')).toHaveText(ids.map(id=>'Evento '+id));
       await expect(cards.first()).toBeFocused();

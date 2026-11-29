@@ -2,7 +2,7 @@
 
 A tela inicial OLED Premium permite acesso direto por slug ou URL. A seção **Transmissões em [idioma]** mantém grupos de até cinco lives e restaura a posição ao retornar do player. A inicial também exibe promoções, eventos ativos e fileiras de categorias.
 
-A inicial consulta a descoberta automaticamente. **Ao vivo** leva o foco para a listagem. Em caso de falha da listagem, a inicial mantém o acesso pelo cabeçalho e oferece nova tentativa.
+A inicial consulta a descoberta automaticamente. Pressione a seta esquerda na borda do conteúdo para abrir o menu com **Início**, **Ao Vivo**, **Categorias** e **Eventos**. Direita ou Voltar fecha o menu e restaura o foco. O botão **Abrir menu** também aceita clique. Em caso de falha da listagem, a inicial mantém o acesso pelo cabeçalho e oferece nova tentativa.
 
 A seção 1.4 dos Termos da Kick estabelece restrições a acesso automatizado e a meios de acesso não autorizados. As interfaces observadas são utilizadas pelo site oficial e a autorização da Kick para acesso por terceiros permanece sem confirmação. [Termos da Kick](https://kick.com/terms-of-service)
 
@@ -31,13 +31,23 @@ Ao abrir um canal, o fluxo HLS ainda resolve e valida a URL do vídeo, lê o man
 | Recência | O catálogo da sessão permanece disponível para restaurar a posição mesmo depois de 60 s. Os campos exibem a fotografia da última consulta. O cache de páginas e de metadados usado pelo player conserva a validade de 60 s e a abertura continua consultando o canal. |
 | Falhas | O grupo atual e os dados recebidos ficam disponíveis. A próxima tentativa é explícita. Fim da lista ou cursor repetido encerra o avanço. |
 | Imagens | Thumbnails e avatares recebem URL somente quando o card do grupo montado entra na área visível. A grade usa a menor variante adequada, com fator de densidade limitado a 1,25. Ao abrir o player, o componente suspende a consulta em voo e retira as fontes da grade. O navegador administra a reutilização de bytes e imagens decodificadas. |
-| Frequência | A primeira consulta já usa o idioma escolhido. Os demais grupos dependem de avanço horizontal. Selecionar **Início** pode atualizar um snapshot vencido. |
+| Frequência | A primeira consulta já usa o idioma escolhido. Os demais grupos dependem de avanço horizontal. Ao voltar para a inicial, a seleção usa o snapshot existente. |
 
-**Navegação por controle remoto.** As setas laterais percorrem o grupo. Ultrapassar a última ou a primeira posição troca de grupo. Os pontos da listagem mostram a página atual e as páginas conhecidas. Cima e baixo percorrem as seções com ações disponíveis. OK abre o item focado. Voltar na tela inicial retorna ao cabeçalho antes de oferecer a saída. O foco inicial é **Início**, fora do campo que aciona o teclado virtual.
+**Navegação por controle remoto.** As setas laterais percorrem o grupo. Ultrapassar a última ou a primeira posição troca de grupo. Os pontos da listagem mostram a página atual e as páginas conhecidas. Cima e baixo percorrem as seções com ações disponíveis. OK abre o item focado. Voltar na tela inicial retorna ao início do conteúdo antes de oferecer a saída. O foco inicial fica no contêiner de conteúdo, fora do campo que aciona o teclado virtual.
 
 `KickHomeDiagnostics.snapshot()` informa os cards da listagem de lives montados em `cards`, os registros recebidos em `loaded`, o grupo atual, as páginas aceitas, as imagens com fonte, os nós da tela e o tempo até a primeira fileira. A paleta, o brilho de foco e a duração da transição usam os mesmos valores aprovados, agora em `app/oled-tokens.css`. A composição e a tipografia da inicial ficam em `app/discovery-home.css`.
 
-A v0.3.5 removeu a seção de canais acessados anteriormente e os GETs de perfil usados por ela. A conexão de chat continua usando o perfil do canal para resolver a sala.
+Desde a v0.3.6, a seção de canais acessados anteriormente suporta até cinco canais na sessão com os dados já obtidos na reprodução. A seção dispensa novos GETs de perfil. O chat mantém sua consulta de perfil para resolver a sala.
+
+## Páginas do menu
+
+| Página | Origem e carregamento |
+| --- | --- |
+| Ao Vivo | Listagem de lives por audiência em todos os idiomas. `Carregar mais` usa o cursor da API. |
+| Categorias | Catálogo `kick.com/api/v1/subcategories` com arte oficial e audiência disponível. A subpágina consulta lives por `category_id`. |
+| Eventos | Calendário com recortes de ativos e próximos. O recorte de ativos compartilha a primeira resposta com os destaques do Início. Eventos ativos com canais associados abrem a lista de participantes em `/api/v1/events/<slug>/streams`. |
+
+As consultas têm snapshots distintos. A página abre sob demanda. Abrir ou fechar o menu conserva a grade, a rolagem e o foco da página ativa.
 
 ## Promoções da página inicial
 
