@@ -292,7 +292,7 @@ test('retornar de uma reprodução e aguardar atualização não consulta perfis
   await page.keyboard.press('Escape');
   await expect(page.locator('#watch')).toBeFocused();
   await page.clock.fastForward(120_000);
-  await page.locator('#navigation-launcher').click();
+  await page.locator('#navigation-menu [aria-current="page"]').click();
   await page.keyboard.press('Enter');
   await expect(page.locator('#browse-grid button')).toHaveCount(5);
   await expect(page.locator('#recent-grid button')).toHaveAttribute('data-slug','manual');
@@ -333,8 +333,11 @@ test('eventos mantêm ordem da API, dois cards por página e imagens sob demanda
   const urls=[];
   await page.route('https://kick.com/',r=>r.fulfill({headers,status:503}));
   await page.route('https://content.kick.com/**',r=>{
-    urls.push(r.request().url());
-    return r.fulfill({contentType:'image/png',body:pixel});
+    const url = r.request().url();
+    urls.push(url);
+    const width = new URL(url).pathname.endsWith('000000000002.png') ? 320 : 640;
+    return r.fulfill({contentType:'image/svg+xml',body:
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="240"><rect width="100%" height="100%" fill="#84a3ff"/></svg>`});
   });
   await page.route('https://web.kick.com/api/v1/events/browse?**',r=>r.fulfill({headers,json:{data:{events:[
     eventItem(6,{phase:'upcoming',start_time:'2026-11-01T00:00:00Z'}),
@@ -359,6 +362,30 @@ test('eventos mantêm ordem da API, dois cards por página e imagens sob demanda
   expect(box.height).toBeGreaterThan(260);
   expect(box.height).toBeLessThan(310);
   expect((await cards.nth(1).boundingBox()).height).toBe(box.height);
+  for (const card of [cards.first(),cards.nth(1)]) {
+    const image = card.locator('img');
+    await expect(image).toBeVisible();
+    await expect(image).toHaveCSS('mask-image',
+      'linear-gradient(90deg, rgba(0, 0, 0, 0) 0px, rgb(0, 0, 0) 96px)');
+    const {left,width,right,bottom,expectedWidth,expectedRight,expectedBottom} = await image.evaluate(el=>{
+      const rect = el.getBoundingClientRect();
+      const card = el.parentElement;
+      const cardRect = card.getBoundingClientRect();
+      const ratio = el.naturalWidth/el.naturalHeight;
+      const expectedWidth = Math.min(card.clientWidth * .64,card.clientHeight * ratio);
+      return {
+        left:rect.left,width:rect.width,right:rect.right,bottom:rect.top + (rect.height + rect.width/ratio) / 2,
+        expectedWidth,expectedRight:cardRect.right-card.clientLeft,
+        expectedBottom:cardRect.top+card.clientTop+(card.clientHeight + expectedWidth/ratio) / 2
+      };
+    });
+    expect(width).toBeCloseTo(expectedWidth,0);
+    expect(left).toBeCloseTo(expectedRight-expectedWidth,0);
+    expect(right).toBeCloseTo(expectedRight,0);
+    expect(bottom).toBeCloseTo(expectedBottom,0);
+  }
+  await cards.first().evaluate(card=>card.style.setProperty('--event-image-feather','12px'));
+  await expect(cards.first().locator('img')).toHaveCSS('mask-image',/rgb\(0, 0, 0\) 12px\)$/);
   const liveRow=await page.locator('#browse-grid').boundingBox();
   expect(1080-liveRow.y).toBeGreaterThan(120);
   await enterHomeContent(page);

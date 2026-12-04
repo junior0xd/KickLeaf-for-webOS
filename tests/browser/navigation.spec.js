@@ -18,15 +18,23 @@ const press = async (page,...keys) => { for (const key of keys) await page.keybo
 const menu = page => page.locator('#navigation-layer');
 const item = (page,name) => page.locator('#navigation-menu').getByRole('button',{name,exact:true});
 const activePage = (page,key) => page.locator(`#navigation-menu [data-page="${key}"]`);
-const launcher = page => page.getByRole('button',{name:'Abrir menu'});
+const railCurrent = page => page.locator('#navigation-menu [aria-current="page"]');
 const left = page => press(page,'ArrowLeft');
 const inMenu = async (page,name) => {
   await expect(menu(page)).toHaveClass('is-open');
+  await expect(page.getByRole('dialog',{name:'Menu principal'})).toBeVisible();
+  await expect(menu(page).locator('button span:visible')).toHaveCount(4);
   await expect(item(page,name)).toBeFocused();
 };
 const closed = async page => {
   await expect(menu(page)).not.toHaveClass('is-open');
-  await expect(menu(page)).toHaveJSProperty('inert',true);
+  await expect(page.getByRole('dialog',{name:'Menu principal'})).toHaveCount(0);
+  await expect(page.locator('#discovery-pane')).toHaveJSProperty('inert',false);
+  const rail = page.getByRole('navigation',{name:'Páginas'});
+  await expect(rail.getByRole('button')).toHaveCount(4);
+  await expect(rail.locator('button span:visible')).toHaveCount(0);
+  await expect(railCurrent(page)).toHaveCSS('color','rgb(83, 252, 24)');
+  await expect(rail.locator('button:not([tabindex="-1"])')).toHaveCount(1);
 };
 const chooseFromHome = (page,levels) => press(page,'ArrowLeft',...Array(levels).fill('ArrowDown'),'Enter');
 const explore = page => page.locator('.explore-page');
@@ -110,6 +118,11 @@ async function fixture(page,{locale = 'en-IN',categoryStatus = 200,holdPage,hold
   await page.route('https://test.playback.live-video.net/**',r=>r.fulfill({headers,body:'#EXTM3U\n#EXTINF:5,\nchunk.ts\n'}));
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2FcAAAAASUVORK5CYII=','base64');
   for (const host of ['files','content','cms']) await page.route('https://'+host+'.kick.com/**',r=>r.fulfill({contentType:'image/png',body:pixel}));
+  await page.route('https://files.kick.com/category-*.webp',r=>{
+    const square = r.request().url().endsWith('category-16.webp');
+    return r.fulfill({contentType:'image/svg+xml',body:
+      `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="${square ? 300 : 400}"><rect width="100%" height="100%" fill="#7255aa"/></svg>`});
+  });
   await page.goto('/native-hls.html');
   await expect(page.locator('#browse-grid .browse-card')).toHaveCount(5);
   await expect(page.locator('#discovery-pane')).toBeFocused();
@@ -138,6 +151,10 @@ test('Início conserva en-IN e abrir o menu com o controle preserva a grade e as
   await closed(page);
   await keyboard(false);
   const homeCards = page.locator('#browse-grid .browse-card');
+  const firstCard = await homeCards.first().boundingBox();
+  const rail = await railCurrent(page).boundingBox();
+  expect(rail.x + rail.width).toBeLessThan(firstCard.x);
+  expect(brand.x).toBeLessThan(firstCard.x);
   await homeCards.first().focus();
   await press(page,'ArrowRight');
   await expect(homeCards.nth(1)).toBeFocused();
@@ -200,7 +217,7 @@ test('apontamento abre somente por clique e o menu não desloca nem reconstrói 
   const leftMargin = await scroll(page);
   const started = calls.length;
   await page.mouse.move(1,1045);
-  await launcher(page).hover();
+  await railCurrent(page).hover();
   await closed(page);
   await page.waitForLoadState('networkidle');
   const outgoing = [];
@@ -208,7 +225,7 @@ test('apontamento abre somente por clique e o menu não desloca nem reconstrói 
     if (request.url().startsWith('https://')) outgoing.push(request.resourceType());
   });
   const src = await card.locator('.browse-thumbnail img').getAttribute('src');
-  await launcher(page).click();
+  await railCurrent(page).click();
   await inMenu(page,'Ao Vivo');
   expect(await card.boundingBox()).toEqual(bounds);
   await page.mouse.wheel(0,720);
@@ -221,16 +238,17 @@ test('apontamento abre somente por clique e o menu não desloca nem reconstrói 
   expect(await element.evaluate(el=>el === document.activeElement)).toBe(true);
   expect(await scroll(page)).toBe(leftMargin);
   expect(calls).toHaveLength(started);
-  await launcher(page).click();
+  await railCurrent(page).click();
   await item(page,'Ao Vivo').click();
   await closed(page);
   await expect(card).toBeFocused();
   expect(calls).toHaveLength(started);
-  await launcher(page).click();
+  await railCurrent(page).click();
   await page.locator('.navigation-shade').click({position:{x:1500,y:300}});
   await closed(page);
   await expect(card).toBeFocused();
-  await launcher(page).click();
+  await item(page,'Categorias').click();
+  await inMenu(page,'Categorias');
   await item(page,'Categorias').click();
   await closed(page);
   await expect(cards(page).first()).toBeFocused();
@@ -243,7 +261,34 @@ test('categoria, paginação, contexto e retorno do player e Teatro',async ({pag
   await section(page,'Categorias');
   await expect(cards(page)).toHaveCount(24);
   const target = cards(page).nth(16);
-  await press(page,'ArrowDown','ArrowDown','ArrowRight','ArrowRight','ArrowRight','ArrowRight');
+  const grid = explore(page).locator('.explore-grid');
+  const gap = await grid.evaluate(el=>parseFloat(getComputedStyle(el).columnGap));
+  const home = page.locator('#home');
+  await expect(cards(page).first().locator('img')).toBeVisible();
+  await expect(cards(page).nth(1).locator('img')).toBeVisible();
+  const boxes = await cards(page).evaluateAll(elements=>elements.slice(0,9).map(el=>{
+    const {x,y,width,right} = el.getBoundingClientRect();
+    return {x,y,width,right};
+  }));
+  for (let i = 1; i < 8; i++) {
+    expect(boxes[i].y).toBe(boxes[0].y);
+    expect(boxes[i].x-boxes[i-1].right).toBeCloseTo(gap,1);
+  }
+  expect(boxes[8].x).toBe(boxes[0].x);
+  expect(boxes[8].y).toBeGreaterThan(boxes[0].y);
+  expect(boxes[0].width).toBeLessThan(230);
+  for (const card of [cards(page).first(),cards(page).nth(1)]) {
+    const art = await card.locator('.catalog-art').boundingBox();
+    const {width,height,ratio} = await card.locator('img').evaluate(image=>({
+      width:image.getBoundingClientRect().width,height:image.getBoundingClientRect().height,
+      ratio:image.naturalWidth/image.naturalHeight
+    }));
+    expect(art.width).toBe(width);
+    expect(art.height).toBe(height);
+    expect(width/height).toBeCloseTo(ratio,2);
+  }
+  expect(await home.evaluate(el=>el.scrollWidth)).toBe(1920);
+  await press(page,'ArrowDown','ArrowDown');
   await expect(target).toBeFocused();
   const position = await scroll(page);
   expect(position).toBeGreaterThan(0);
@@ -268,7 +313,7 @@ test('categoria, paginação, contexto e retorno do player e Teatro',async ({pag
   await press(page,'Enter');
   await expect(page.locator('#native-video-host video')).toHaveCount(1);
   await expect(page.locator('#native-playback')).toHaveAttribute('data-view-mode','fullscreen');
-  await expect(launcher(page)).toHaveCount(0);
+  await expect(page.getByRole('navigation',{name:'Páginas'})).toHaveCount(0);
   await press(page,'ArrowDown','ArrowLeft','ArrowLeft','Enter');
   await expect(page.locator('#native-playback')).toHaveAttribute('data-view-mode','theater');
   await expect(page.locator('#chat-panel')).toBeVisible();
@@ -284,7 +329,7 @@ test('categoria, paginação, contexto e retorno do player e Teatro',async ({pag
   await section(page,'Categorias');
   await expect(target).toBeFocused();
   expect(await scroll(page)).toBe(position);
-  await press(page,'ArrowDown','ArrowDown','Enter');
+  await press(page,'ArrowDown','Enter');
   await expect(cards(page)).toHaveCount(25);
   await expect(cards(page).last()).toBeFocused();
   expect(calls.filter(call=>['category','catalog','play'].includes(call[0]))).toEqual([
@@ -359,7 +404,7 @@ test('menu contorna páginas carregando ou indisponíveis e não rouba foco quan
   await press(page,'ArrowRight');
   expect(await scroll(page)).toBe(clamped);
   await expect(explore(page).locator('.browse-card:focus')).toHaveCount(1);
-  await launcher(page).click();
+  await railCurrent(page).click();
   await item(page,'Categorias').click();
   await expect(explore(page).getByRole('status')).toContainText('A Kick recusou');
   await expect(explore(page).getByRole('button',{name:'Tentar novamente'})).toBeFocused();

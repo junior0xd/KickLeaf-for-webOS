@@ -23,7 +23,6 @@
     const curated = root.KickDiscoveryHome.create({api,home,input,watch,open});
     const pane = document.getElementById('discovery-pane');
     const homePage = document.getElementById('home-page');
-    const launcher = document.getElementById('navigation-launcher');
     const layer = document.getElementById('navigation-layer');
     const menuItems = Array.from(document.querySelectorAll('#navigation-menu button'));
     const message = document.getElementById('message');
@@ -61,19 +60,20 @@
       return focusable(replacement) ? replacement : null;
     }
 
-    function showMenu() {
+    function showMenu(target = activeItem()) {
       if (!active || menuContext) return;
       menuContext = {
         focused:rememberFocus(document.activeElement) ??
           (view ? rememberFocus(contentTarget(view.focusKey)) : homeFocus),
         scroll:home.scrollTop
       };
-      layer.inert = false;
+      layer.setAttribute('role','dialog');
+      layer.setAttribute('aria-modal','true');
+      layer.setAttribute('aria-label','Menu principal');
       layer.classList.add('is-open');
-      launcher.setAttribute('aria-expanded','true');
-      activeItem().focus({preventScroll:true});
+      menuItems.forEach(control=>{ control.tabIndex = 0; });
+      target.focus({preventScroll:true});
       pane.inert = true;
-      launcher.inert = true;
     }
 
     function hideMenu(restore = true) {
@@ -81,16 +81,26 @@
       const previous = menuContext;
       menuContext = null;
       pane.inert = false;
-      launcher.inert = false;
-      launcher.setAttribute('aria-expanded','false');
-      layer.inert = true;
+      layer.removeAttribute('role');
+      layer.removeAttribute('aria-modal');
+      layer.removeAttribute('aria-label');
       layer.classList.remove('is-open');
+      updateMenuItems();
       if (restore) {
         home.scrollTop = previous.scroll;
         const saved = findFocus(previous.focused);
         const target = saved && saved !== pane ? saved : visibleTarget();
         (target ?? pane).focus({preventScroll:true});
       }
+    }
+
+    function updateMenuItems() {
+      const current = activeItem();
+      menuItems.forEach(control=>{
+        if (control === current) control.setAttribute('aria-current','page');
+        else control.removeAttribute('aria-current');
+        control.tabIndex = control === current ? 0 : -1;
+      });
     }
 
     function visibleTarget() {
@@ -408,11 +418,7 @@
       route = next;
       destinations[next.page] = next;
       message.textContent = '';
-      const current = activeItem();
-      menuItems.forEach(control=>{
-        if (control === current) control.setAttribute('aria-current','page');
-        else control.removeAttribute('aria-current');
-      });
+      updateMenuItems();
       if (next === routes.home) {
         const previousFocus = homeFocus;
         pane.replaceChildren(homePage);
@@ -429,13 +435,12 @@
       if (route === routes.home && event.target !== pane) homeFocus = rememberFocus(event.target);
       else if (view && event.target.dataset.focus) view.focusKey = event.target.dataset.focus;
     });
-    launcher.addEventListener('mousedown',event=>{ if (event.button === 0) event.preventDefault(); });
-    launcher.addEventListener('click',showMenu);
     layer.querySelector('.navigation-shade').addEventListener('click',()=>hideMenu());
-    layer.addEventListener('wheel',event=>event.preventDefault(),{passive:false});
-    layer.addEventListener('touchmove',event=>event.preventDefault(),{passive:false});
+    layer.addEventListener('mousedown',event=>{ if (!menuContext && event.button === 0) event.preventDefault(); });
+    layer.addEventListener('wheel',event=>{ if (menuContext) event.preventDefault(); },{passive:false});
+    layer.addEventListener('touchmove',event=>{ if (menuContext) event.preventDefault(); },{passive:false});
     menuItems.forEach(control=>control.addEventListener('click',()=>{
-      if (!menuContext) return;
+      if (!menuContext) { showMenu(control); return; }
       const samePage = control.dataset.page === route.page;
       hideMenu(samePage);
       if (!samePage) change(destinations[control.dataset.page]);
@@ -493,7 +498,7 @@
       activate(repeat) {
         const focused = document.activeElement;
         if (!home.contains(focused) || focused.disabled) return false;
-        if (view || focused === launcher) {
+        if (view || layer.contains(focused)) {
           if (focused.tagName !== 'BUTTON') return false;
           if (!repeat) focused.click();
           return true;

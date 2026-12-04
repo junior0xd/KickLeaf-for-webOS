@@ -2,7 +2,7 @@
 
 A tela inicial OLED Premium permite acesso direto por slug ou URL. A seção **Transmissões em [idioma]** mantém grupos de até cinco lives e restaura a posição ao retornar do player. A inicial também exibe promoções, eventos ativos e fileiras de categorias.
 
-A inicial consulta a descoberta automaticamente. Pressione a seta esquerda na borda do conteúdo para abrir o menu com **Início**, **Ao Vivo**, **Categorias** e **Eventos**. Direita ou Voltar fecha o menu e restaura o foco. O botão **Abrir menu** também aceita clique. Em caso de falha da listagem, a inicial mantém o acesso pelo cabeçalho e oferece nova tentativa.
+A inicial consulta a descoberta automaticamente. A barra lateral exibe os ícones de **Início**, **Ao Vivo**, **Categorias** e **Eventos**, com a página atual em verde. Pressione a seta esquerda na borda do conteúdo ou clique em um ícone para expandir o menu. Direita ou Voltar recolhe o menu e restaura o foco. Em caso de falha da listagem, a inicial mantém o acesso pelo cabeçalho e oferece nova tentativa.
 
 A seção 1.4 dos Termos da Kick estabelece restrições a acesso automatizado e a meios de acesso não autorizados. As interfaces observadas são utilizadas pelo site oficial e a autorização da Kick para acesso por terceiros permanece sem confirmação. [Termos da Kick](https://kick.com/terms-of-service)
 

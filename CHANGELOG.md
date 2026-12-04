@@ -2,6 +2,16 @@
 
 Os resultados abaixo pertencem às versões, aos dispositivos e aos cenários descritos. Os [relatórios experimentais sanitizados](experiments/reports/README.md) guardam os hashes dos originais e incluem resultados negativos. Os pacotes experimentais 0.3.x citados nesses relatórios têm identidades próprias. Os documentos completos anteriores à consolidação permanecem disponíveis na árvore da tag `v0.2.8`.
 
+## v0.3.7
+
+- A barra lateral recolhida exibe os quatro ícones de navegação e destaca a página atual em verde. O menu expandido usa um gradiente sobre o conteúdo e conserva o foco ao fechar.
+- A grade de Categorias usa cards mais estreitos para exibir as capas em sua proporção original. Na tela inicial, a junção entre a arte dos eventos e o fundo desfocado fica mais suave.
+
+### Release Notes
+
+- Added a compact sidebar that highlights the current page. Expand it with the remote or by clicking an icon.
+- Refined the category grid to fit cover art at its original aspect ratio and softened the edge between event artwork and its blurred backdrop on the home screen.
+
 ## v0.3.6
 
 - Adiciona um menu lateral ocultável. Use a seta esquerda na borda do conteúdo ou clique em **Abrir menu**. O foco e a rolagem são restaurados ao fechar o menu ou voltar da reprodução.
