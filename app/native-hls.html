@@ -6,6 +6,7 @@
   <title>KickLeaf — HLS e chat</title>
   <link rel="stylesheet" href="oled-tokens.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="stream-loading.css">
   <link rel="stylesheet" href="chat.css">
   <link rel="stylesheet" href="native-playback.css">
   <link rel="stylesheet" href="discovery-home.css">
@@ -73,6 +74,20 @@
     </div>
     </div>
   </main>
+  <template id="stream-loading-template">
+    <section id="stream-loading" aria-label="Carregamento da transmissão">
+      <div class="stream-loading-backdrop" aria-hidden="true"></div>
+      <div class="stream-loading-content">
+        <div class="stream-loading-avatar" aria-hidden="true" hidden></div>
+        <div class="stream-loading-identity" hidden>
+          <h2 class="stream-loading-name" dir="auto" hidden></h2>
+          <p class="stream-loading-category" dir="auto" hidden></p>
+        </div>
+        <div class="stream-loading-progress" aria-hidden="true"><span></span></div>
+        <p class="stream-loading-status" role="status">Conectando à transmissão...</p>
+      </div>
+    </section>
+  </template>
   <svg class="player-filter-defs" width="0" height="0" aria-hidden="true">
     <filter id="player-icon-focus" color-interpolation-filters="sRGB">
       <feFlood class="player-focus-color" result="accent"></feFlood>
@@ -111,13 +126,50 @@
           <button id="native-settings" class="icon-control" type="button" aria-label="Configurações" title="Configurações" aria-haspopup="dialog" aria-controls="native-settings-panel" aria-expanded="false"><img src="phosphor-gear-six.svg" alt="" aria-hidden="true"></button>
           <button id="native-fullscreen" class="icon-control" type="button" aria-label="Tela cheia" title="Tela cheia" aria-pressed="false" disabled><img src="phosphor-corners-out.svg" alt="" aria-hidden="true"></button>
         </div>
-        <section id="native-settings-panel" class="player-settings" role="dialog" aria-modal="true" aria-labelledby="native-settings-title" hidden>
-          <h2 id="native-settings-title">Ações da transmissão</h2>
-          <button id="native-quality" type="button">Qualidade: Auto</button>
-          <button id="native-reload" type="button">Recarregar transmissão</button>
-          <button id="official-player" type="button">Usar player oficial</button>
-          <button id="video-statistics-toggle" type="button" aria-pressed="false" aria-controls="video-statistics">Estatísticas do vídeo</button>
-          <button id="native-close-settings" type="button">Fechar</button>
+        <section id="native-settings-panel" class="player-settings" role="dialog" aria-modal="true" aria-label="Configurações" hidden>
+          <button id="native-close-settings" type="button"><img class="settings-icon" src="phosphor-x.svg" alt="">Fechar</button>
+          <hr>
+          <button id="native-quality" type="button" aria-haspopup="dialog" aria-controls="native-quality-menu">
+            <img class="settings-icon" src="phosphor-sliders-horizontal.svg" alt="">
+            <span>Qualidade</span>
+            <span id="native-quality-value" class="settings-value">Auto</span>
+            <img class="settings-chevron" src="phosphor-caret-right.svg" alt="">
+          </button>
+          <button id="native-reload" type="button"><img class="settings-icon" src="phosphor-arrow-clockwise.svg" alt="">Recarregar transmissão</button>
+          <button id="official-player" type="button"><img class="settings-icon" src="phosphor-play-fill.svg" alt="">Usar player oficial</button>
+          <button id="video-statistics-toggle" type="button" role="switch" aria-checked="false" aria-controls="video-statistics">
+            <img class="settings-icon" src="phosphor-chart-bar.svg" alt="">
+            <span>Estatísticas do vídeo</span>
+            <span class="settings-switch" aria-hidden="true"></span>
+          </button>
+          <hr>
+          <button id="open-chat-settings" type="button" aria-haspopup="dialog" aria-controls="chat-settings-panel">
+            <img class="settings-icon" src="phosphor-chat-centered-text.svg" alt="">
+            <span>Configurações do chat</span>
+            <img class="settings-chevron settings-value" src="phosphor-caret-right.svg" alt="">
+          </button>
+        </section>
+        <section id="chat-settings-panel" class="player-settings" role="dialog" aria-modal="true" aria-label="Configurações do chat" hidden>
+          <button id="close-chat-settings" type="button">
+            <img class="settings-icon settings-back-icon" src="phosphor-caret-right.svg" alt="">Voltar
+          </button>
+          <hr>
+          <button id="open-chat-font-menu" type="button" aria-haspopup="dialog" aria-controls="chat-font-menu">
+            <img class="settings-icon" src="phosphor-sliders-horizontal.svg" alt="">
+            <span>Tamanho da fonte</span>
+            <span id="chat-font-value" class="settings-value">20 px</span>
+            <img class="settings-chevron" src="phosphor-caret-right.svg" alt="">
+          </button>
+          <button id="chat-timestamps-toggle" type="button" role="switch" aria-checked="false" aria-controls="chat-messages">
+            <img class="settings-icon" src="phosphor-eye.svg" alt="">
+            <span>Exibir horários</span>
+            <span class="settings-switch" aria-hidden="true"></span>
+          </button>
+          <button id="chat-colors-toggle" type="button" role="switch" aria-checked="true" aria-controls="chat-messages">
+            <img class="settings-icon" src="phosphor-chat-centered-text.svg" alt="">
+            <span>Nomes coloridos</span>
+            <span class="settings-switch" aria-hidden="true"></span>
+          </button>
         </section>
       </section>
       <aside id="video-statistics" class="video-statistics" aria-label="Estatísticas do vídeo" hidden>
@@ -148,6 +200,11 @@
     </div>
   </main>
   <section id="native-quality-menu" class="quality-menu" role="dialog" aria-modal="true" aria-label="Qualidades disponíveis" hidden></section>
+  <section id="chat-font-menu" class="quality-menu" role="dialog" aria-modal="true" aria-label="Tamanho da fonte do chat" hidden>
+    <button type="button" data-font-size="18">18 px</button>
+    <button type="button" data-font-size="20">20 px</button>
+    <button type="button" data-font-size="24">24 px</button>
+  </section>
   <aside id="chat-panel" hidden aria-label="Chat público somente leitura">
     <header><h2 id="chat-channel">Chat</h2><span id="chat-state" role="status">Desabilitado</span></header>
     <div id="chat-messages" role="log" aria-label="Mensagens recentes" aria-live="off"></div>
@@ -164,17 +221,21 @@
       <button id="player-settings" class="icon-control" type="button" aria-label="Configurações" title="Configurações" aria-haspopup="dialog" aria-controls="player-settings-panel" aria-expanded="false"><img src="phosphor-gear-six.svg" alt="" aria-hidden="true"></button>
       <button class="icon-control" type="button" aria-label="Tela cheia (em breve)" title="Tela cheia (em breve)" disabled><img src="phosphor-corners-out.svg" alt="" aria-hidden="true"></button>
     </div>
-    <section id="player-settings-panel" class="player-settings" role="dialog" aria-modal="true" aria-labelledby="player-settings-title" hidden>
-      <h2 id="player-settings-title">Ações da transmissão</h2>
-      <button id="quality-button" type="button">Qualidade</button>
-      <button id="reload-button" type="button">Recarregar transmissão</button>
-      <button id="player-close-settings" type="button">Fechar</button>
+    <section id="player-settings-panel" class="player-settings" role="dialog" aria-modal="true" aria-label="Configurações" hidden>
+      <button id="player-close-settings" type="button"><img class="settings-icon" src="phosphor-x.svg" alt="">Fechar</button>
+      <hr>
+      <button id="quality-button" type="button" aria-haspopup="dialog" aria-controls="quality-menu">
+        <img class="settings-icon" src="phosphor-sliders-horizontal.svg" alt="">
+        <span>Qualidade</span>
+        <img class="settings-chevron settings-value" src="phosphor-caret-right.svg" alt="">
+      </button>
+      <button id="reload-button" type="button"><img class="settings-icon" src="phosphor-arrow-clockwise.svg" alt="">Recarregar transmissão</button>
     </section>
   </section>
   <section id="quality-menu" class="quality-menu" role="dialog" aria-modal="true" aria-labelledby="quality-title" hidden>
     <h2 id="quality-title">Qualidade gerenciada pela Kick</h2>
     <p>O player oficial não disponibiliza a seleção de qualidade para este aplicativo.</p>
-    <button id="close-quality" type="button">Fechar</button>
+    <button id="close-quality" type="button"><img class="settings-icon" src="phosphor-x.svg" alt="">Fechar</button>
   </section>
   <script src="webOSTV.js"></script>
   <script src="cdn-badge-url.js"></script>
@@ -183,6 +244,7 @@
   <script src="fifo-common.js"></script>
   <script src="fifo-ui.js"></script>
   <script src="fifo-dom.js"></script>
+  <script src="chat-settings.js"></script>
   <script src="chat-ui.js"></script>
   <script src="joint-telemetry.js"></script>
   <script src="channel.js"></script>
@@ -201,6 +263,7 @@
   <script src="video-stats.js"></script>
   <script src="video-stats-panel.js"></script>
   <script src="stream-info.js"></script>
+  <script src="stream-loading.js"></script>
   <script src="embed-player.js"></script>
   <script src="native-hls.js"></script>
 </body>

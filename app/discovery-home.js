@@ -426,7 +426,7 @@
       selected = button;
       api.selectStream(button.kickStream);
       input.value = button.dataset.slug;
-      open();
+      open(button);
     }
     [grid,recentGrid,categoryRows].forEach(row=>row.addEventListener('click',select));
     grid.addEventListener('focusin',event=>{ lastLive = cards.indexOf(event.target); });

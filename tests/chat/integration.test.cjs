@@ -5,7 +5,7 @@ before(async()=>{browser=await chromium.launch({headless:true,args:['--no-sandbo
 async function setup({streamInfo = {}, width = 1920, height = 1080} = {}){
  const page=await browser.newPage({viewport:{width,height}}),outbound=[];await page.route('**/*',r=>{outbound.push(r.request().url());r.abort();});
  await page.setContent(fs.readFileSync(path.join(BASE,'app/native-hls.html'),'utf8').replace(/<script[^>]*><\/script>/g,'').replace(/<link[^>]*>/g,''));
- for(const name of ['oled-tokens.css','style.css','chat.css','native-playback.css','discovery-home.css','discovery-navigation.css'])await page.addStyleTag({path:path.join(BASE,'app',name)});
+ for(const name of ['oled-tokens.css','style.css','stream-loading.css','chat.css','native-playback.css','discovery-home.css','discovery-navigation.css'])await page.addStyleTag({path:path.join(BASE,'app',name)});
  await page.addScriptTag({content:`(()=>{
   HTMLMediaElement.prototype.load=function(){this.loads=(this.loads||0)+1;};HTMLMediaElement.prototype.pause=function(){this.testPaused=true;this.dispatchEvent(new Event('pause'));};Object.defineProperty(HTMLMediaElement.prototype,'paused',{get(){return this.testPaused!==false;}});HTMLMediaElement.prototype.play=function(){this.testPaused=false;setTimeout(()=>this.dispatchEvent(new Event('playing')),20);return Promise.resolve();};
   window.fetch=async function(url){
@@ -15,13 +15,83 @@ async function setup({streamInfo = {}, width = 1920, height = 1080} = {}){
    fixture.fetches.push(url);if(url.startsWith('https://kick.com/api/v2/channels/'))return new Response(JSON.stringify({data:{playback_url:'https://test.playback.live-video.net/master.m3u8',...${JSON.stringify(streamInfo)}}}));return new Response('#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720\\n720.m3u8\\n');};
  })();`});
  await installSDK(page);
- for(const name of ['chat-ui.js','joint-telemetry.js','channel.js','native-api.js','hls-manifest.js','kick-http.js','kick-languages.js','kick-language.js','discovery-api.js','discovery-manager.js','discovery-preferences.js','direct-api.js','video-stats.js','video-stats-panel.js','stream-info.js','event-home.js','discovery-home.js','discovery-navigation.js','embed-player.js','native-hls.js'])await page.addScriptTag({path:path.join(BASE,'app',name)});
+ for(const name of ['chat-ui.js','chat-settings.js','joint-telemetry.js','channel.js','native-api.js','hls-manifest.js','kick-http.js','kick-languages.js','kick-language.js','discovery-api.js','discovery-manager.js','discovery-preferences.js','direct-api.js','video-stats.js','video-stats-panel.js','stream-info.js','event-home.js','discovery-home.js','discovery-navigation.js','stream-loading.js','embed-player.js','native-hls.js'])await page.addScriptTag({path:path.join(BASE,'app',name)});
  return {page,outbound};
 }
 async function watch(page,channel='yoda'){await page.fill('#channel',channel);await page.click('#watch');await page.waitForSelector('video');await page.waitForFunction(()=>!document.getElementById('notice').hidden===false);}
 async function enable(page){await page.evaluate(()=>{if(!KickChatUI.visible())document.getElementById('native-theater').click();});await page.waitForFunction(()=>KickChatUI.snapshot().state==='Connected');}
 async function emit(page,n){await page.evaluate(n=>{for(let i=0;i<n;i++)fixture.emit('samples',Array.from({length:5},(_,j)=>({user:'SYNTHETIC_AUTHOR',text:'<img src=x onerror=evil()> fixture '+i+'_'+j,timestamp:'2026-11-12T00:00:00Z'})));},n);await page.waitForFunction(()=>fixture.delivery.queue.length===0&&KickChatUI.snapshot().queue===0);}
 const starts=page=>page.evaluate(()=>fixture.calls.filter(c=>c.method==='start').length);
+test('visual preferences apply to retained and incoming rows during the same chat session', async () => {
+ const {page,outbound}=await setup();
+ try {
+  await watch(page); await enable(page);
+  await page.evaluate(()=>{
+   fixture.emit('samples',[{user:'Author',text:'fixture',color:'#ffffff',timestamp:'2026-11-12T00:00:00Z'}]);
+  });
+  const rows=page.locator('.chat-row');
+  const name=rows.first().locator('strong');
+  const time=rows.first().locator('time');
+  await rows.first().waitFor();
+  assert.equal(await time.count(),0);
+  const fontSize=locator=>locator.evaluate(node=>getComputedStyle(node).fontSize);
+  const color=locator=>locator.evaluate(node=>getComputedStyle(node).color);
+  const session=()=>page.evaluate(()=>KickChatUI.snapshot().session_id);
+  const chat=page.locator('#chat-panel');
+  const width=(await chat.boundingBox()).width;
+  const chatSession=await session();
+  await page.evaluate(()=>{
+   window.originalRow=document.querySelector('.chat-row');
+   window.originalVideo=document.querySelector('video');
+  });
+  assert.equal(await color(name),'rgb(255, 255, 255)');
+  const message=rows.first().locator('.chat-message-text');
+  const messageColor=await color(message);
+  await page.keyboard.press('Enter');
+  await page.locator('#native-settings').click();
+  await page.locator('#open-chat-settings').click();
+  await page.locator('#chat-timestamps-toggle').click();
+  assert.equal(await time.getAttribute('datetime'),'2026-11-12T00:00:00Z');
+  assert.equal(await time.isVisible(),true);
+  assert.equal(await fontSize(time),'17px');
+  await page.locator('#chat-colors-toggle').click();
+  assert.equal(await color(name),messageColor);
+  assert.equal(await name.evaluate(node=>getComputedStyle(node).fontWeight),'600');
+  await page.locator('#open-chat-font-menu').click();
+  await page.locator('#chat-font-menu button[data-font-size="24"]').click();
+  assert.equal(await fontSize(name),'24px');
+  assert.equal(await fontSize(message),'24px');
+  assert.equal(await color(message),messageColor);
+  assert.equal((await chat.boundingBox()).width,width);
+
+  await page.evaluate(()=>{
+   fixture.emit('samples',[
+    {user:'Another',text:'fixture 2',color:'#000000',timestamp:'2026-11-12T00:01:00Z'},
+    {user:'Missing',text:'fixture 3',timestamp:'invalid'}
+   ]);
+  });
+  await rows.nth(2).waitFor();
+  assert.equal(await rows.nth(1).locator('time').isVisible(),true);
+  assert.equal(await rows.nth(2).locator('time').count(),0);
+  assert.equal(await fontSize(rows.nth(1).locator('strong')),'24px');
+  assert.equal(await color(rows.nth(1).locator('strong')),messageColor);
+  await page.locator('#chat-colors-toggle').click();
+  assert.equal(await color(name),'rgb(255, 255, 255)');
+  assert.equal(await color(rows.nth(1).locator('strong')),'rgb(140, 230, 107)');
+  await page.locator('#chat-timestamps-toggle').click();
+  assert.equal(await time.isVisible(),false);
+  await page.locator('#chat-timestamps-toggle').click();
+  assert.equal(await time.isVisible(),true);
+  assert.equal(await time.count(),1);
+  assert.equal(await session(),chatSession);
+  assert.equal(await starts(page),1);
+  assert.equal(await page.evaluate(()=>fixture.calls.filter(c=>c.method==='attach').length),1);
+  assert.equal(await page.evaluate(()=>originalRow===document.querySelector('.chat-row')&&originalVideo===document.querySelector('video')),true);
+  assert.equal(await page.evaluate(()=>fixture.fetches.length),2);
+  assert.deepEqual(outbound,[]);
+ } finally { await page.close(); }
+});
+
 test('home has no Luna calls and a successful opening starts in fullscreen and chat starts on demand', async () => {
  const {page,outbound}=await setup();
  try {
@@ -67,7 +137,7 @@ test('remote transitions preserve the HLS instance and only restart chat after f
     assert.equal(await page.locator(selector).getAttribute('aria-pressed'),String(expected===mode));
    }
    const bounds=await page.locator('video').boundingBox();
-   assert.equal(bounds.width,expected==='fullscreen'?1920:1440);
+   assert.ok(Math.abs(bounds.width-1920*(expected==='fullscreen'?1:.74))<.02);
    assert.equal(bounds.height,1080);
    assert.equal(await page.locator('video').evaluate(v=>getComputedStyle(v).objectFit),'contain');
    assert.equal(await page.evaluate(()=>previous===document.querySelector('video')&&previous.loads===loads&&previous.src===src&&previous.currentTime===17&&!previous.paused),true);
@@ -75,6 +145,15 @@ test('remote transitions preserve the HLS instance and only restart chat after f
 
   assert.equal(await page.evaluate(()=>KickChatUI.snapshot().session_id===chatID),true);
   assert.equal(await page.locator('.chat-row').count(),5);
+  const chat=await page.locator('#chat-panel').boundingBox();
+  const video=await page.locator('video').boundingBox();
+  assert.ok(Math.abs(chat.width-1920*.26)<.02);
+  assert.ok(Math.abs(video.width-chat.x)<.02);
+  const message=page.locator('.chat-row').first();
+  for(const selector of ['strong','.chat-message-text']){
+   assert.equal(await message.locator(selector).evaluate(el=>getComputedStyle(el).fontSize),'20px');
+  }
+  assert.equal(await message.evaluate(el=>getComputedStyle(el).fontSize),'20px');
   await transition('ArrowRight','native-fullscreen','fullscreen');
   await page.waitForFunction(()=>KickChatUI.snapshot().state==='Closed');
   await transition(null,'native-fullscreen','theater');

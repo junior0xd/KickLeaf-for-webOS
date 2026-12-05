@@ -18,6 +18,7 @@
   --oled-motion: 190ms;
   --player-button-size: 72px;
   --player-bar-inset: 32px;
+  --player-chat-width: 26%;
   --oled-panel-overlay: rgba(14, 17, 16, .96);
   --oled-video-shade: rgba(8, 10, 9, .94);
   --oled-player-shade: rgba(0, 0, 0, .60);

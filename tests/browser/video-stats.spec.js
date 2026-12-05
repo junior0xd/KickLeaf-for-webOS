@@ -1,4 +1,4 @@
-const { action } = require('./helpers/controls');
+const { action, openSettings } = require('./helpers/controls');
 const {test,expect}=require('./helpers/test');
 const API='https://kick.com/api/v2/channels/';
 const MASTER='https://test.playback.live-video.net/master.m3u8?token=PRIVATE_TEST';
@@ -38,12 +38,32 @@ const field=(page,key)=>page.locator('[data-stat="'+key+'"]');
 
 test('controle remoto ativa/desativa sem reiniciar vídeo ou capturar foco; painel independe dos controles',async({page})=>{
   await start(page);await expect(page.locator('#video-statistics')).toBeHidden();await page.locator('video').evaluate(v=>window.testVideo=v);
+  const menu=page.locator('#native-settings-panel');
+  const toggle=menu.getByRole('switch',{name:'Estatísticas do vídeo'});
+  const track=toggle.locator('.settings-switch');
+  await openSettings(page);
+  await expect(toggle).toHaveAttribute('aria-checked','false');
   const before=await page.locator('video').boundingBox();await enable(page);
-  await expect(page.locator('#video-statistics-toggle')).toHaveAttribute('aria-pressed','true');
+  await expect(toggle).toBeChecked();
+  await expect(toggle).toBeFocused();
+  await expect(track).toHaveCSS('transition-duration','0.15s');
+  await expect(track).toHaveCSS('background-color','rgb(83, 252, 24)');
+  const thumbPosition=()=>track.evaluate(el=>getComputedStyle(el,'::before').transform);
+  await expect.poll(thumbPosition).toBe('matrix(1, 0, 0, 1, 20, 0)');
+  const focus=await toggle.evaluate(el=>getComputedStyle(el).backgroundColor);
   expect(await page.locator('video').boundingBox()).toEqual(before);expect(await page.evaluate(()=>testVideo===document.querySelector('video'))).toBe(true);
+  await page.clock.fastForward(5100);await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');await expect(page.locator('#native-settings')).toBeFocused();
   await page.clock.fastForward(5100);await expect(page.locator('#native-controls')).toBeHidden();await expect(page.locator('#video-statistics')).toBeVisible();
-  await action(page,3);
-  await expect(page.locator('#video-statistics')).toBeHidden();await expect(page.locator('#video-statistics-toggle')).toHaveAttribute('aria-pressed','false');
+  await page.keyboard.press('Enter');await page.keyboard.press('Enter');
+  await expect(toggle).toBeChecked();
+  for(let i=0;i<3;i++)await page.keyboard.press('ArrowDown');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#video-statistics')).toBeHidden();await expect(toggle).not.toBeChecked();
+  await expect(toggle).toBeFocused();await expect(toggle).toHaveCSS('background-color',focus);
+  await expect(track).toHaveCSS('background-color','rgba(255, 255, 255, 0.28)');
+  await expect.poll(thumbPosition).toBe('none');
   const reads=await page.evaluate(()=>testQualityReads);await page.clock.fastForward(10000);expect(await page.evaluate(()=>testQualityReads)).toBe(reads);
   await expect(page.locator('video')).toHaveCount(1);
 });
@@ -60,6 +80,7 @@ test('atualiza medidas reais da API, estima FPS e não inventa metadados em Auto
 test('qualidade manual usa declarações e troca não mistura métricas nem perde preferência visual',async({page})=>{
   await start(page);await enable(page);await page.locator('video').evaluate(v=>{window.oldStatsVideo=v;v.dispatchEvent(new Event('waiting'));});
   await page.clock.fastForward(1000);await expect(field(page,'interruptions')).toHaveText('1 / 1,0 s');
+  await page.keyboard.press('Escape');
   await action(page,0);await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
   await page.clock.fastForward(1000);await expect(field(page,'quality')).toHaveText('1080p');await expect(field(page,'bitrate')).toHaveText('6,20 Mbps');
   await expect(field(page,'nominalFPS')).toHaveText('60,00 fps');await expect(field(page,'videoCodec')).toHaveText('avc1.640028');await expect(field(page,'audioCodec')).toHaveText('mp4a.40.2');
@@ -82,12 +103,14 @@ test('APIs ausentes e valores inválidos exibem N/D sem lançar erros',async({pa
 });
 test('saída/troca de canal e recarga desligam polling, removem listeners e não reaproveitam valores',async({page})=>{
   await start(page);await enable(page);await page.locator('video').evaluate(v=>window.releasedStatsVideo=v);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');await expect(page.locator('#native-controls')).toBeHidden();await expect(page.locator('#video-statistics')).toBeVisible();
   await page.keyboard.press('Escape');await expect(page.locator('#native-playback')).toHaveAttribute('data-view-mode','fullscreen');
   await page.keyboard.press('Escape');await expect(page.locator('#video-statistics')).toBeHidden();
   expect(await page.evaluate(()=>releasedStatsVideo.testAdds===releasedStatsVideo.testRemoves)).toBe(true);
   const reads=await page.evaluate(()=>testQualityReads);await page.clock.fastForward(10000);expect(await page.evaluate(()=>testQualityReads)).toBe(reads);
   await start(page,'baianotv');await expect(page.locator('#video-statistics')).toBeHidden();await enable(page);await expect(field(page,'quality')).toHaveText('Auto (variante N/D)');
+  await page.keyboard.press('Escape');
   await action(page,1);await expect(page.locator('#video-statistics')).toBeHidden();await expect(page.locator('video')).toHaveCount(1);
 });
 for(const event of ['error','ended'])test(event+' limpa painel, estado e polling',async({page})=>{

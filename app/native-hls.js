@@ -26,7 +26,8 @@
       });
     }
   };
-  var embed = window.createKickPlayer(showHome);
+  var loading = window.KickStreamLoading.create(document.getElementById('stream-loading-template'));
+  var embed = window.createKickPlayer(showHome, loading);
   var exitPending = false;
   if (mode === 'iframe' && launchQuery.has('channel')) {
     try { input.value = window.KickChannel.normalizeChannel(launchQuery.get('channel')); }
@@ -44,15 +45,21 @@
   var controls = document.getElementById('native-controls');
   var menu = document.getElementById('native-quality-menu');
   var settingsPanel = document.getElementById('native-settings-panel');
+  var chatSettingsPanel = document.getElementById('chat-settings-panel');
+  var chatFontMenu = document.getElementById('chat-font-menu');
+  var settingsPanels = [settingsPanel, menu, chatSettingsPanel, chatFontMenu];
   var settingsButton = document.getElementById('native-settings');
+  var chatSettingsButton = document.getElementById('open-chat-settings');
+  var closeChatSettingsButton = document.getElementById('close-chat-settings');
+  var chatFontButton = document.getElementById('open-chat-font-menu');
+  var chatSettings = window.KickChatSettings.create(document.getElementById('chat-panel'), chatSettingsPanel, chatFontMenu, closeChatFontMenu);
   var theaterButton = document.getElementById('native-theater');
   var fullscreenButton = document.getElementById('native-fullscreen');
   var playPauseButton = document.getElementById('native-play-pause');
   var closeSettingsButton = document.getElementById('native-close-settings');
   var qualityButton = document.getElementById('native-quality');
-  var buttons = [qualityButton, document.getElementById('native-reload'), document.getElementById('official-player')];
+  var qualityValue = document.getElementById('native-quality-value');
   var statisticsButton = document.getElementById('video-statistics-toggle');
-  buttons.push(statisticsButton);
   var statistics = window.KickVideoStats.create();
   var statisticsPanel = window.KickVideoStatsPanel.create(document.getElementById('video-statistics'), statistics);
   var video = null;
@@ -107,10 +114,22 @@
     playPauseButton.setAttribute('aria-busy', String(!!busy));
     playPauseButton.querySelector('img').src = paused ? 'phosphor-play-fill.svg' : 'phosphor-pause-fill.svg';
   }
-  function setSettingsVisible(visible) {
-    if (visible) streamInfo.hide();
-    settingsPanel.hidden = !visible;
-    settingsButton.setAttribute('aria-expanded', String(visible));
+  function syncStatisticsToggle() {
+    statisticsButton.setAttribute('aria-checked', String(statisticsPanel.isVisible()));
+  }
+  function activeSettingsPanel() {
+    return settingsPanels.find(function (panel) { return !panel.hidden; });
+  }
+  function setSettingsPanel(activePanel) {
+    if (activePanel) streamInfo.hide();
+    if (activePanel === settingsPanel) syncStatisticsToggle();
+    settingsPanels.forEach(function (panel) { panel.hidden = panel !== activePanel; });
+    settingsButton.setAttribute('aria-expanded', String(activePanel === settingsPanel));
+  }
+  function openSettingsPanel(panel, target) {
+    clear('controls');
+    setSettingsPanel(panel);
+    target.focus();
   }
   function showControls() {
     controls.hidden = false; settingsButton.focus();
@@ -122,14 +141,16 @@
   });
   controls.addEventListener('click', function (event) {
     if (event.target.closest('.icon-control') && video && !controls.hidden &&
-        settingsPanel.hidden && menu.hidden) streamInfo.show();
+        !activeSettingsPanel()) streamInfo.show();
   });
-  function closeSettings() { setSettingsVisible(false); settingsButton.focus(); idleControls(); }
+  function closeSettings() { setSettingsPanel(null); settingsButton.focus(); idleControls(); }
+  function closeChatSettings() { openSettingsPanel(settingsPanel, chatSettingsButton); }
+  function closeChatFontMenu() { openSettingsPanel(chatSettingsPanel, chatFontButton); }
   function hideControls() {
-    clear('controls'); controls.hidden = true; menu.hidden = true; setSettingsVisible(false);
+    clear('controls'); controls.hidden = true; setSettingsPanel(null);
     if (video || request) document.body.focus();
   }
-  function idleControls() { clear('controls'); if (menu.hidden && settingsPanel.hidden) later('controls', hideControls, 5000); }
+  function idleControls() { clear('controls'); if (!activeSettingsPanel()) later('controls', hideControls, 5000); }
   function releaseVideo() {
     clear('media'); clear('resume'); clear('resume-notice'); playback = null;
     statistics.detach(); statisticsPanel.refresh();
@@ -141,9 +162,10 @@
     log('media_released');
   }
   function stop() {
+    loading.cancel();
     streamInfo.hide();
     document.getElementById('native-live').hidden = true;
-    statisticsPanel.hide(); statisticsButton.setAttribute('aria-pressed', 'false');
+    statisticsPanel.hide(); syncStatisticsToggle();
     generation += 1;
     if (request) { request.abort(); request = null; }
     Object.keys(timers).forEach(clear);
@@ -158,16 +180,18 @@
     homeUI.resume(true);
   }
   function fail(text, stage) { log('failed', { stage: stage || 'playback', mode: mode }); showHome(text); }
-  function fallback() {
-    var url;
+  function fallback(card) {
+    var url, next;
     try {
-      url = window.KickChannel.playerURL(input.value);
-      if (!home.hidden) homeUI.recordChannel(window.KickChannel.normalizeChannel(input.value));
+      next = window.KickChannel.normalizeChannel(input.value);
+      url = window.KickChannel.playerURL(next);
+      if (!home.hidden) homeUI.recordChannel(next);
     }
     catch (error) { message.textContent = error.message; input.focus(); return; }
-    homeUI.suspend();
     window.dispatchEvent(new CustomEvent('kicktv-channel-left'));
     stop(); metadata = null; setViewMode(null, 'leave'); streamInfo.reset('');
+    loading.start(card, discovery.metadata(next));
+    homeUI.suspend();
     home.hidden = true; document.body.focus();
     embed.open(url);
   }
@@ -182,7 +206,7 @@
     if (selection !== 'auto' && !item) { fail('Qualidade indisponível.'); return; }
     selected = selection;
     document.getElementById('native-live').hidden = !metadata.playback.live;
-    qualityButton.textContent = 'Qualidade: ' + (item ? item.label : 'Auto');
+    qualityValue.textContent = item ? item.label : 'Auto';
     var current = document.createElement('video');
     current.className = 'screen'; current.setAttribute('playsinline', ''); current.preload = 'none';
     video = current; host.appendChild(current); document.body.focus();
@@ -283,22 +307,25 @@
       if (blocked) { current.pause(); return; }
       if (pending) { resumePlaying = true; confirmResume(); return; }
       clear('media'); if (!timers['resume-notice']) hideHint();
+      if (firstPlay) loading.finish();
       syncPlayback(false);
       log('playing', firstPlay ? { initial_play_ms: Math.round(performance.now() - started) } : 'resumed');
-      if (firstPlay && showInitialInfo && settingsPanel.hidden && menu.hidden) streamInfo.show();
+      if (firstPlay && showInitialInfo && !activeSettingsPanel()) streamInfo.show();
       firstPlay = false;
     });
     on('play', function () { syncPlayback(true); });
     on('seeked', function () { if (pending) confirmResume(); });
     on('timeupdate', function () { if (pending) confirmResume(); });
-    on('waiting', function () { if (!current.paused && !current.ended) { syncPlayback(true); if (!recovered) hint('Carregando vídeo…'); if (!pending && !timers.media) deadline(); log('buffering'); } });
+    on('waiting', function () { if (!current.paused && !current.ended) { syncPlayback(true); if (!recovered && !loading.pending()) hint('Carregando vídeo…'); if (!pending && !timers.media) deadline(); log('buffering'); } });
     on('pause', function () {
       if (!pending && !blocked && pausedAt === null) pausedAt = current.currentTime;
+      if (firstPlay && !pending && !blocked) loading.cancel();
       clear('media'); syncPlayback(pending); if (!pending && !blocked) { clear('resume-notice'); hideHint(); } log('paused');
     });
     on('error', function () { if (current.error) { log('media_error', { code: current.error.code, message: errors[current.error.code] || 'Erro de mídia', browser_message_present: !!current.error.message }); fail(errors[current.error.code] || 'Erro de reprodução.'); } });
     on('ended', function () { showHome('A reprodução terminou.'); });
-    hint('Carregando vídeo…'); deadline();
+    if (!loading.pending()) hint('Carregando vídeo…');
+    deadline();
     current.src = item ? item.url : metadata.playback.url;
     log('quality_selected', { selection: selected, nominal_bitrate: item ? item.bitrate : null });
     current.load();
@@ -310,13 +337,14 @@
       });
     } catch (error) { fail('Não foi possível iniciar o HLS neste dispositivo.'); }
   }
-  async function open() {
-    if (mode === 'iframe') { fallback(); return; }
+  async function open(card) {
+    if (mode === 'iframe') { fallback(card); return; }
     var settings, next;
     try { next = window.KickChannel.normalizeChannel(input.value); settings = provider.config(params); }
     catch (error) { message.textContent = error.message; return; }
     var newSelection = !home.hidden || channel !== next;
     stop(); channel = next; selected = 'auto';
+    loading.start(card, discovery.metadata(channel));
     homeUI.suspend();
     home.hidden = true; document.body.focus();
     if (newSelection) {
@@ -328,7 +356,6 @@
     var controller = new AbortController(); request = controller;
     statistics.setPhase('discovering');
     log('discovery_start', { mode: mode, channel: channel });
-    hint(mode === 'direct-hls' ? 'Consultando a Kick diretamente…' : 'Consultando backend local…');
     later('request', function () { controller.abort(); }, 12000);
     try {
       var data = await provider.resolve(channel, settings, controller.signal);
@@ -353,22 +380,29 @@
     homeUI.clearSelection();
     open();
   });
-  buttons[1].addEventListener('click', open);
+  document.getElementById('native-reload').addEventListener('click', function () { open(); });
   playPauseButton.addEventListener('click', function () { if (playback) playback.toggle(); idleControls(); });
   settingsButton.addEventListener('click', function () {
-    clear('controls'); setSettingsVisible(true); qualityButton.focus();
+    openSettingsPanel(settingsPanel, qualityButton);
   });
+  chatSettingsButton.addEventListener('click', function () {
+    openSettingsPanel(chatSettingsPanel, closeChatSettingsButton);
+  });
+  chatFontButton.addEventListener('click', function () {
+    openSettingsPanel(chatFontMenu, chatSettings.selectedFont());
+  });
+  closeChatSettingsButton.addEventListener('click', closeChatSettings);
   closeSettingsButton.addEventListener('click', closeSettings);
   statisticsButton.addEventListener('click', function () {
     if (!video && !request) return;
     if (statisticsPanel.isVisible()) statisticsPanel.hide(); else statisticsPanel.show();
-    statisticsButton.setAttribute('aria-pressed', String(statisticsPanel.isVisible()));
-    closeSettings();
+    syncStatisticsToggle();
+    statisticsButton.focus();
   });
-  buttons[2].addEventListener('click', fallback);
+  document.getElementById('official-player').addEventListener('click', function () { fallback(); });
   qualityButton.addEventListener('click', function () {
     if (!metadata) return;
-    clear('controls'); menu.replaceChildren();
+    menu.replaceChildren();
     var entries = [{ id: 'auto', label: 'Auto', selectable: true }].concat(metadata.playback.qualities);
     entries.forEach(function (entry) {
       var button = document.createElement('button'); button.type = 'button';
@@ -382,8 +416,7 @@
       explanation.textContent = 'Transmissão descoberta; não foi possível ler o manifesto. Reprodução em Auto disponível.';
       menu.appendChild(explanation);
     }
-    setSettingsVisible(false);
-    menu.hidden = false; menu.querySelector('button').focus();
+    openSettingsPanel(menu, menu.querySelector('button'));
   });
   document.addEventListener('keyboardStateChange', function (event) { keyboardVisible = event.visibility === true || !!(event.detail && event.detail.visibility); });
   window.addEventListener('keydown', function (event) {
@@ -396,11 +429,14 @@
       return;
     }
     if (!home.hidden && homeUI.menuKey(event)) { exitPending = false; return; }
+    var panel = activeSettingsPanel();
     if (code === 461 || event.key === 'Escape') {
       event.preventDefault();
       if (event.repeat) return;
-      if (!menu.hidden) { menu.hidden = true; setSettingsVisible(true); qualityButton.focus(); }
-      else if (!settingsPanel.hidden) closeSettings();
+      if (panel === menu) openSettingsPanel(settingsPanel, qualityButton);
+      else if (panel === chatFontMenu) closeChatFontMenu();
+      else if (panel === chatSettingsPanel) closeChatSettings();
+      else if (panel === settingsPanel) closeSettings();
       else if (!controls.hidden) hideControls();
       else if (video && viewMode !== ViewMode.FULLSCREEN) { setViewMode(ViewMode.FULLSCREEN, 'back'); document.body.focus(); }
       else if (home.hidden) showHome();
@@ -415,7 +451,8 @@
       if (homeUI.arrow(code) || (code === 13 && homeUI.activate(event.repeat))) event.preventDefault();
       return;
     }
-    var targets = (!menu.hidden ? Array.from(menu.querySelectorAll('button:not(:disabled)')) : (!settingsPanel.hidden ? buttons.concat([closeSettingsButton]) : (video ? [playPauseButton, theaterButton, infoButton, settingsButton, fullscreenButton] : [settingsButton])));
+    var targets = panel ? Array.from(panel.querySelectorAll('button:not(:disabled):not([hidden])')) :
+      (video ? [playPauseButton, theaterButton, infoButton, settingsButton, fullscreenButton] : [settingsButton]);
     if ([37, 38, 39, 40].indexOf(code) !== -1 || code === 9) {
       event.preventDefault();
       if (controls.hidden) { showControls(); return; }

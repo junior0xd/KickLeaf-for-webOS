@@ -1,11 +1,13 @@
-#chat-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 25%; padding: 24px 20px 16px; background: var(--oled-bg-secondary); color: var(--oled-text); display: flex; flex-direction: column; border-left: 1px solid var(--oled-border); }
+#chat-panel { position: fixed; top: 0; right: 0; bottom: 0; width: var(--player-chat-width); padding: 24px 20px 16px; background: var(--oled-bg-secondary); color: var(--oled-text); display: flex; flex-direction: column; border-left: 1px solid var(--oled-border); }
 #chat-panel header { padding: 12px 14px 16px; background: var(--oled-card); border-radius: var(--oled-radius); border-bottom: 1px solid var(--oled-border); }
 #chat-channel { margin: 0 0 6px; font-size: 25px; font-weight: 600; overflow-wrap: anywhere; }
 #chat-state { font-size: 20px; color: var(--oled-muted); }
 #chat-messages { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-top: 14px; overflow-anchor: none; }
-.chat-row { margin: 0 0 12px; font-size: 18px; font-weight: 400; line-height: 1.32; overflow-wrap: anywhere; text-align: left; }
-.chat-row strong { font-size: 18px; color: var(--oled-accent); font-weight: 600; }
+.chat-row { margin: 0 0 12px; font-size: var(--chat-font-size, 20px); font-weight: 400; line-height: 1.32; overflow-wrap: anywhere; text-align: left; }
+.chat-row strong { color: var(--chat-author-color, var(--oled-accent)); font-weight: 600; }
+.chat-neutral-names .chat-row strong { color: var(--oled-text); }
 .chat-row time { color: var(--oled-muted); font-size: 17px; margin-right: 6px; white-space: nowrap; }
+#chat-messages:not(.show-chat-timestamps) .chat-row time { display: none; }
 .chat-row span { white-space: pre-wrap; }
 
 .chat-badges { display: inline; margin-right: 4px; white-space: normal; }

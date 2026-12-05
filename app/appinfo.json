@@ -1,6 +1,6 @@
 {
   "id": "com.kickleaf.client",
-  "version": "0.3.7",
+  "version": "0.4.0",
   "vendor": "KickLeaf independente",
   "type": "web",
   "main": "native-hls.html",

@@ -149,10 +149,13 @@ test('indicador inicial tem prazo máximo; timeout não inventa buffering nem re
   await page.route('https://player.kick.com/**', () => {}); // navegação mantida sem resposta
   await page.locator('#channel').fill('minerva');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#embed-notice')).toBeVisible();
-  await page.clock.runFor(6000);
+  const loading=page.locator('#stream-loading');
+  await expect(loading.getByRole('status')).toHaveText('Conectando à transmissão...');
   await expect(page.locator('#embed-notice')).toBeHidden();
+  await page.clock.runFor(6000);
+  await expect(loading).toBeVisible();
   await page.clock.runFor(19000);
+  await expect(loading).toHaveCount(0);
   await expect(page.locator('#embed-notice')).toContainText('não foi confirmada');
   await page.clock.runFor(6000);
   await expect(page.locator('#embed-notice')).toBeHidden();

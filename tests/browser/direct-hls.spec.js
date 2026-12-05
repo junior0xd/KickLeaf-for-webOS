@@ -29,7 +29,7 @@ test('descobre sem backend/token/cookies, normaliza canal e reutiliza vídeo e c
   await action(page,0);
   await expect(page.locator('#native-quality-menu button')).toHaveCount(2);
   await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
-  await expect(page.locator('#native-quality')).toHaveText('Qualidade: 720p');
+  await expect(page.locator('#native-quality-value')).toHaveText('720p');
   expect(await page.evaluate(()=>KickNativeDiagnostics.snapshot().nominal_bitrate)).toBe(2500000);
 });
 test('validação de entrada precede requisição',async({page})=>{
@@ -65,22 +65,44 @@ test('áudio externo impede variante manual, mantendo Auto',async({page})=>{
   await page.route('https://test.playback.live-video.net/**',r=>r.fulfill({body:'#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",URI="audio.m3u8"\n#EXT-X-STREAM-INF:RESOLUTION=1920x1080,AUDIO="audio"\n1080.m3u8',headers:{'Access-Control-Allow-Origin':'*'}}));
   await ready(page);await action(page,0);
   await expect(page.locator('#native-quality-menu button').last()).toBeDisabled();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#native-quality-menu button').first()).toBeFocused();
   await expect(page.locator('video')).toHaveAttribute('src',MASTER);
 });
 test('timeout de descoberta é limitado e Voltar cancela descoberta pendente',async({page})=>{
   await page.clock.install();await page.clock.pauseAt(Date.now()+1000);
   await page.route(API+'**',()=>new Promise(()=>{}));await submit(page);
+  const loading=page.locator('#stream-loading');
+  await expect(loading.getByRole('status')).toHaveText('Conectando à transmissão...');
+  await expect(loading.locator('img')).toHaveCount(0);
+  await expect(loading.locator('.stream-loading-identity')).toBeHidden();
+  await expect(page.locator('#notice')).toBeHidden();
   await page.clock.fastForward(8100);await expect(page.locator('#message')).toContainText('tempo limite');
+  await expect(loading).toHaveCount(0);
   await submit(page);await back(page);await page.clock.fastForward(15000);await expect(page.locator('#home')).toBeVisible();await expect(page.locator('video')).toHaveCount(0);await expect(page.locator('#message')).toBeEmpty();
+  await expect(loading).toHaveCount(0);
 });
 test('timeout só do manifesto continua com Auto',async({page})=>{
   await page.clock.install();await page.clock.pauseAt(Date.now()+1000);
   let requested=false;
   await page.route('https://test.playback.live-video.net/**',()=>{requested=true;return new Promise(()=>{});});await submit(page);
-  await expect.poll(()=>page.evaluate(()=>document.querySelector('#notice').textContent)).toContain('Consultando');
+  await expect(page.locator('#stream-loading')).toBeVisible();
   // Let discovery reach the independent manifest request before advancing its timer.
   await expect.poll(()=>requested).toBe(true);
   await page.clock.fastForward(3100);await expect(page.locator('video')).toHaveCount(1);
+});
+test('loading encerra no prazo existente quando o vídeo não começa a tocar', async ({page}) => {
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now()+1000);
+  await page.evaluate(() => { HTMLMediaElement.prototype.play = () => new Promise(() => {}); });
+  await submit(page);
+  await expect(page.locator('video')).toHaveCount(1);
+  await expect(page.locator('#stream-loading')).toBeVisible();
+  await expect(page.locator('#notice')).toBeHidden();
+  await page.clock.fastForward(25000);
+  await expect(page.locator('#message')).toContainText('O vídeo não avançou');
+  await expect(page.locator('#stream-loading')).toHaveCount(0);
+  await expect(page.locator('video')).toHaveCount(0);
 });
 test('troca canal/recarrega/libera vídeo, e pode retornar ao iframe sem loop',async({page})=>{
   await ready(page);await page.locator('video').evaluate(v=>window.oldVideo=v);

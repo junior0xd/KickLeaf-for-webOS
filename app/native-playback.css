@@ -3,11 +3,11 @@
   inset: 0;
   background: #000;
 }
-#native-playback[data-view-mode="theater"] { right: 25%; }
+#native-playback[data-view-mode="theater"] { right: var(--player-chat-width); }
 .native-stage { position: relative; width: 100%; height: 100%; }
 #native-video-host, #native-video-host .screen { position: absolute; inset: 0; }
 #native-playback #notice, #native-playback #video-statistics { position: absolute; }
-#native-playback[data-view-mode="theater"] ~ #native-quality-menu { left: 15%; width: 45%; }
+#native-playback[data-view-mode="theater"] ~ :is(#native-quality-menu, #chat-font-menu) { left: calc((100% - var(--player-chat-width)) / 2); }
 
 .player-filter-defs { position: absolute; pointer-events: none; }
 .player-focus-color { flood-color: var(--oled-accent); }

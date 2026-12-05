@@ -177,10 +177,10 @@
       }
     }
 
-    function play(item) {
+    function play(item, card) {
       api.selectStream(item);
       input.value = item.slug;
-      open();
+      open(card);
     }
 
     function categoryCard(item) {
@@ -273,7 +273,7 @@
           else if (view.layout === 'events') card = eventCard(item,stale);
           else {
             card = makeStreamCard(item,mountMedia,setMedia);
-            card.addEventListener('click',()=>play(item));
+            card.addEventListener('click',event=>play(item,event.currentTarget));
           }
           card.dataset.focus = key;
           if (previous) {

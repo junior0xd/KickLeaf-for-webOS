@@ -29,7 +29,7 @@ for (const mode of ['direct-hls', 'iframe']) {
       await page.clock.pauseAt(Date.now() + 1000);
       await page.locator('#channel').fill('yetz');
       await page.locator('#watch').click();
-      await expect(page.locator('#notice')).toBeHidden();
+      await expect(page.locator('#stream-loading')).toHaveCount(0);
     });
 
     test('pula ações futuras, preserva foco entre painéis e retoma ocultação automática', async ({ page }) => {
@@ -48,8 +48,21 @@ for (const mode of ['direct-hls', 'iframe']) {
       }
       await page.keyboard.press('Enter');
       await expect(gear).toHaveAttribute('aria-expanded', 'true');
+      await expect(panel).toHaveAccessibleName('Configurações');
+      await expect(panel.getByRole('heading')).toHaveCount(0);
+      expect(await panel.locator(':scope > *').evaluateAll(elements => elements.map(el => el.id || el.tagName))).toEqual(
+        mode === 'iframe' ? ['player-close-settings', 'HR', 'quality-button', 'reload-button'] :
+          ['native-close-settings', 'HR', 'native-quality', 'native-reload', 'official-player', 'video-statistics-toggle', 'HR', 'open-chat-settings']
+      );
+      const icons = panel.locator('button > img.settings-icon');
+      await expect(icons).toHaveCount(mode === 'iframe' ? 3 : 6);
+      await expect.poll(() => icons.evaluateAll(images =>
+        images.every(img => img.complete && img.naturalWidth > 0))).toBe(true);
       const quality = page.locator(mode === 'iframe' ? '#quality-button' : '#native-quality');
       await expect(quality).toBeFocused();
+      const surface = await panel.evaluate(el => getComputedStyle(el).backgroundColor);
+      const focus = await quality.evaluate(el => getComputedStyle(el).backgroundColor);
+      await expect(quality).toHaveCSS('outline-style', 'none');
       await page.clock.runFor(10000);
       await expect(panel).toBeVisible();
       await page.keyboard.press('ArrowUp');
@@ -59,7 +72,11 @@ for (const mode of ['direct-hls', 'iframe']) {
       await page.keyboard.press('Enter');
       await expect(panel).toBeHidden();
       await page.clock.runFor(10000);
-      await expect(page.locator(mode === 'iframe' ? '#quality-menu' : '#native-quality-menu')).toBeVisible();
+      const submenu = page.locator(mode === 'iframe' ? '#quality-menu' : '#native-quality-menu');
+      await expect(submenu).toBeVisible();
+      await expect(submenu).toHaveCSS('background-color', surface);
+      await expect(submenu.locator('button').first()).toBeFocused();
+      await expect(submenu.locator('button').first()).toHaveCSS('background-color', focus);
       const back = () => page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 461, cancelable: true })));
       await back();
       await expect(quality).toBeFocused();
@@ -79,15 +96,76 @@ for (const mode of ['direct-hls', 'iframe']) {
       await page.locator('#' + prefix + '-close-settings').click();
       await expect(gear).toBeFocused();
       await openSettings(page, prefix);
-      for (let i = 0; i < (mode === 'iframe' ? 2 : 4); i++) await page.keyboard.press('ArrowDown');
+      for (let i = 0; i < (mode === 'iframe' ? 2 : 5); i++) await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
       await expect(gear).toBeFocused();
     });
 
+    if (mode === 'direct-hls') {
+      test('preferências do chat preservam o foco, o ciclo do OSD e os valores após reabrir o app', async ({ page }) => {
+        await openSettings(page);
+        const main = page.locator('#native-settings-panel');
+        const chatEntry = main.getByRole('button', { name: 'Configurações do chat' });
+        const chat = page.getByRole('dialog', { name: 'Configurações do chat' });
+        const fonts = page.getByRole('dialog', { name: 'Tamanho da fonte do chat' });
+        const backButton = chat.getByRole('button', { name: 'Voltar' });
+        const size = chat.getByRole('button', { name: /Tamanho da fonte/ });
+        const times = chat.getByRole('switch', { name: 'Exibir horários' });
+        const colors = chat.getByRole('switch', { name: 'Nomes coloridos' });
+        const back = () => page.evaluate(() =>
+          window.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 461, cancelable: true }))
+        );
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowUp');
+        await expect(chatEntry).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(main).toBeHidden();
+        await expect(backButton).toBeFocused();
+        await expect(chat.getByRole('heading')).toHaveCount(0);
+        await expect(chat.getByRole('separator')).toHaveCount(1);
+        await expect(times).not.toBeChecked();
+        await expect(colors).toBeChecked();
+        await expect(times.locator('.settings-switch')).toHaveCSS('transition-duration', '0.15s');
+        await page.keyboard.press('ArrowDown');
+        await expect(size).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(chat).toBeHidden();
+        await expect(fonts.getByRole('button', { name: '20 px' })).toBeFocused();
+        await back();
+        await expect(size).toBeFocused();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await expect(size).toBeFocused();
+        await expect(size.locator('.settings-value')).toHaveText('24 px');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await expect(times).toBeFocused();
+        await expect(times).toBeChecked();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await expect(colors).toBeFocused();
+        await expect(colors).not.toBeChecked();
+        await page.clock.fastForward(6000);
+        await expect(chat).toBeVisible();
+        await back();
+        await expect(chatEntry).toBeFocused();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter');
+        await expect(chatEntry).toBeFocused();
+
+        await page.reload();
+        await expect(page.locator('#chat-font-value')).toHaveText('24 px');
+        await expect(page.locator('#chat-timestamps-toggle')).toHaveAttribute('aria-checked', 'true');
+        await expect(page.locator('#chat-colors-toggle')).toHaveAttribute('aria-checked', 'false');
+        await expect(page.locator('#chat-panel')).toHaveCSS('--chat-font-size', '24px');
+      });
+    }
+
     test('SVGs locais carregam e a barra cabe de 720p a 4K sobre o gradiente', async ({ page }) => {
       await page.keyboard.press('ArrowRight');
       const controls = page.locator('#' + prefix + '-controls');
-      const images = controls.locator('img');
+      const images = controls.locator('.control-group img');
       await expect(images).toHaveCount(mode === 'direct-hls' ? 6 : 5);
       expect(await images.evaluateAll(imgs => imgs.every(img =>
         img.getAttribute('src').startsWith('phosphor-') && img.complete && img.naturalWidth > 0))).toBe(true);

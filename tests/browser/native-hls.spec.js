@@ -46,7 +46,7 @@ test('troca qualidade real, bloqueia variante com áudio externo e libera vídeo
   await action(page,0);
   await expect(page.locator('#native-quality-menu button').last()).toBeDisabled();
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
-  await expect(page.locator('#native-quality')).toHaveText('Qualidade: 720p');
+  await expect(page.locator('#native-quality-value')).toHaveText('720p');
   expect(await page.evaluate(()=>!window.previousVideo.isConnected && !window.previousVideo.hasAttribute('src') && window.previousVideo.paused)).toBe(true);
   expect(await page.evaluate(()=>window.KickNativeDiagnostics.snapshot().nominal_bitrate)).toBe(2000000);
   await expect(page.locator('video')).toHaveCount(1);

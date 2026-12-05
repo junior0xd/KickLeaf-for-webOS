@@ -2,6 +2,18 @@
 
 Os resultados abaixo pertencem às versões, aos dispositivos e aos cenários descritos. Os [relatórios experimentais sanitizados](experiments/reports/README.md) guardam os hashes dos originais e incluem resultados negativos. Os pacotes experimentais 0.3.x citados nesses relatórios têm identidades próprias. Os documentos completos anteriores à consolidação permanecem disponíveis na árvore da tag `v0.2.8`.
 
+## v0.4.0
+
+- Redesenha o menu da engrenagem e o seletor de qualidade com ícones monocromáticos e foco neutro. O toggle de estatísticas mantém o menu aberto e conserva o foco.
+- Em Teatro, o chat ocupa 26% da tela. O menu de configurações do chat permite escolher a fonte de 18, 20 ou 24 px, exibir horários e alternar as cores dos nomes. As preferências são salvas localmente e aplicadas também às mensagens já exibidas.
+- Substitui a caixa inicial por uma tela de carregamento imersiva com a thumbnail desfocada do catálogo, avatar, nome, categoria e uma barra indeterminada. No HLS, a tela começa a desaparecer quando a reprodução inicia.
+
+### Release Notes
+
+- Redesigned player settings and quality selection for remote navigation. Video statistics now toggle in place without closing the menu or moving focus.
+- Added persistent chat controls for font size, timestamps, and colored names. Changes apply immediately, including to messages already on screen.
+- Added a full-screen loading view that reuses stream artwork from the catalog and fades out when native playback begins.
+
 ## v0.3.7
 
 - A barra lateral recolhida exibe os quatro ícones de navegação e destaca a página atual em verde. O menu expandido usa um gradiente sobre o conteúdo e conserva o foco ao fechar.

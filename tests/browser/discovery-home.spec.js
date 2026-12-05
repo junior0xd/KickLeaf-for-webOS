@@ -49,6 +49,80 @@ async function enterHomeContent(page) {
   await page.keyboard.press('ArrowDown');
 }
 
+test('loading reutiliza as imagens do card e libera a tela somente em playing', async ({page}) => {
+  await configure(page);
+  await page.addInitScript(() => localStorage.setItem('kickleaf.streamInfoEnabled', 'false'));
+  const imageRequests = [];
+  await page.route('https://images.kick.com/**', request => {
+    imageRequests.push(new URL(request.request().url()).pathname);
+    return request.fulfill({contentType:'image/png', body:pixel, headers:{'Cache-Control':'no-store'}});
+  });
+  await page.route(listing+'**', request => request.fulfill({headers,json:directory(items(1,1),null)}));
+  let releaseDiscovery;
+  await page.route('https://kick.com/api/v2/channels/**', async request => {
+    await new Promise(resolve => { releaseDiscovery = resolve; });
+    await request.fulfill({headers,json:{data:{id:999,playback_url:playback}}});
+  });
+  await page.goto('/');
+  await page.evaluate(() => { HTMLMediaElement.prototype.play = () => new Promise(() => {}); });
+  const card = page.locator('#browse-grid .browse-card').first();
+  await expect(card.locator('.browse-thumbnail img')).toBeVisible();
+  await expect(card.locator('.browse-avatar img')).toBeVisible();
+  const thumbnail = await card.locator('.browse-thumbnail img').elementHandle();
+  const avatar = await card.locator('.browse-avatar img').elementHandle();
+  await card.click();
+
+  const loading = page.locator('#stream-loading');
+  await expect(loading.getByRole('heading', {name:'Canal 1'})).toBeVisible();
+  await expect(loading.locator('.stream-loading-category')).toHaveText('Conversas');
+  await expect(loading.locator('.stream-loading-backdrop')).toHaveCSS('filter','blur(48px)');
+  await expect(loading.locator('.stream-loading-avatar')).toHaveCSS('width','112px');
+  await expect(loading.locator('.stream-loading-progress span')).toHaveCSS('animation-iteration-count','infinite');
+  expect(await loading.boundingBox()).toEqual({x:0,y:0,width:1920,height:1080});
+  expect(await thumbnail.evaluate(img=>img.parentElement.className)).toBe('stream-loading-backdrop');
+  expect(await avatar.evaluate(img=>img.parentElement.className)).toBe('stream-loading-avatar');
+  await expect(page.locator('video')).toHaveCount(0);
+  await expect.poll(()=>typeof releaseDiscovery).toBe('function');
+  releaseDiscovery();
+  const video = page.locator('video');
+  await expect(video).toHaveAttribute('src',playback);
+  await video.evaluate(el=>el.dispatchEvent(new Event('loadedmetadata')));
+  await expect(loading).toBeVisible();
+  await expect(page.locator('#notice')).toBeHidden();
+  const duration = await video.evaluate(el=>{
+    el.dispatchEvent(new Event('playing'));
+    return getComputedStyle(document.querySelector('#stream-loading')).animationDuration;
+  });
+  expect(duration).toBe('0.2s');
+  await expect(loading).toHaveCount(0);
+  await expect(video).toHaveCount(1);
+  expect(await thumbnail.evaluate(img=>img.parentNode.className)).toBe('browse-thumbnail');
+  expect(await avatar.evaluate(img=>img.parentNode.className)).toBe('browse-avatar');
+  expect(await thumbnail.getAttribute('src')).toBeNull();
+  expect(await avatar.getAttribute('src')).toBeNull();
+  expect(imageRequests.sort()).toEqual(['/avatar-1.webp','/thumb-1-480.webp']);
+});
+
+test('loading usa fundo escuro e inicial quando as imagens do catálogo falham', async ({page}) => {
+  await configure(page);
+  await page.route('https://images.kick.com/**', request=>request.abort());
+  await page.route(listing+'**', request=>request.fulfill({headers,json:directory(items(3,1),null)}));
+  await page.route('https://kick.com/api/v2/channels/**', ()=>{});
+  await page.goto('/');
+  const card = page.locator('#browse-grid .browse-card').first();
+  await expect(card.locator('.browse-thumbnail img')).toHaveAttribute('src',/thumb-3-/);
+  await card.click();
+  const loading = page.locator('#stream-loading');
+  await expect(loading.getByRole('heading',{name:'Canal 3'})).toBeVisible();
+  await expect(loading.locator('.stream-loading-avatar')).toHaveText('C');
+  await expect(loading.locator('.stream-loading-category')).toBeHidden();
+  await expect(loading.locator('img')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(loading).toHaveCount(0);
+  await expect(card).toBeFocused();
+  await expect(page.locator('video')).toHaveCount(0);
+});
+
 test('cinco cards por grupo, tráfego sob demanda e restauração da live selecionada',async({page},testInfo)=>{
   await configure(page);
   const queries=[],images=[];

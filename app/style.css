@@ -29,8 +29,7 @@ iframe.screen { pointer-events: none; }
   pointer-events: none;
 }
 .player-controls:focus { outline: none; }
-.player-settings button, .quality-menu button { margin: 0; font-size: 28px; background: var(--oled-raised); border: 1px solid var(--oled-border); border-radius: var(--oled-radius); color: var(--oled-text); }
-.player-controls button:focus, .quality-menu button:focus { outline: var(--oled-focus-width) solid var(--oled-accent); outline-offset: var(--oled-focus-offset); box-shadow: 0 0 var(--oled-focus-blur) var(--oled-focus-glow); }
+.player-controls button:focus { outline: var(--oled-focus-width) solid var(--oled-accent); outline-offset: var(--oled-focus-offset); box-shadow: 0 0 var(--oled-focus-blur) var(--oled-focus-glow); }
 .control-group { display: flex; align-items: center; gap: 16px; }
 .icon-control { position: relative; display: flex; align-items: center; justify-content: center; width: var(--player-button-size); height: var(--player-button-size); min-width: var(--player-button-size); margin: 0; padding: 16px; border: 0; border-radius: var(--oled-radius); background: var(--oled-control-shade); color: var(--oled-text); }
 .icon-control img, .live-indicator img { display: block; width: 37px; height: 37px; pointer-events: none; }
@@ -47,14 +46,72 @@ iframe.screen { pointer-events: none; }
 .icon-control[aria-pressed="false"] img { opacity: .72; }
 .icon-control:disabled { opacity: .45; cursor: default; }
 .live-indicator { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: bold; letter-spacing: 1px; white-space: nowrap; color: var(--oled-text); }
-.player-settings { position: absolute; z-index: 1; bottom: calc(100% + 16px); right: 4%; width: 440px; max-width: 92%; max-height: 65vh; overflow-y: auto; padding: 24px; border: 1px solid var(--oled-border); border-radius: var(--oled-radius); background: var(--oled-panel-overlay); color: var(--oled-text); }
-.player-settings h2 { margin: 0 0 20px; font-size: 24px; font-weight: normal; }
-.player-settings button { display: block; width: 100%; min-width: 0; padding: 16px; margin-top: 12px; text-align: left; font-size: 22px; }
-.quality-menu { position: fixed; z-index: 4; top: 25%; left: 20%; width: 60%; padding: 36px; background: var(--oled-bg-secondary); color: var(--oled-text); border: 1px solid var(--oled-border); border-radius: var(--oled-radius); text-align: center; }
-.quality-menu h2 { font-size: 32px; font-weight: normal; }
-#native-quality-menu { max-height: 60%; overflow-y: auto; }
-#native-quality-menu button { display: block; width: 95%; margin: 12px auto; }
-#native-quality-menu button:disabled { opacity: .55; }
+.player-settings, .quality-menu {
+  width: 440px;
+  max-width: 92%;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--oled-border);
+  border-radius: var(--oled-radius);
+  background: var(--oled-panel-overlay);
+  color: var(--oled-text);
+}
+.player-settings { position: absolute; z-index: 1; bottom: calc(100% + 16px); right: 4%; max-height: 65vh; }
+.quality-menu { position: fixed; z-index: 4; top: 25%; left: 50%; transform: translateX(-50%); max-height: 60vh; }
+.quality-menu h2 { margin: 10px 14px; font-size: 22px; font-weight: 600; }
+.quality-menu p { margin: 10px 14px; font-size: 19px; color: var(--oled-muted); }
+.player-settings hr { margin: 5px 14px; border: 0; border-top: 1px solid var(--oled-border); }
+.player-settings button, .quality-menu button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: calc(var(--oled-radius) * .72);
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  text-align: left;
+}
+.player-settings button:focus, .quality-menu button:focus {
+  background: rgba(255, 255, 255, .18);
+  outline: none;
+  box-shadow: none;
+}
+.quality-menu button:disabled { opacity: .55; cursor: default; }
+.settings-icon { width: 26px; height: 26px; flex: none; }
+.settings-back-icon { transform: scaleX(-1); }
+.settings-chevron { width: 18px; height: 18px; flex: none; opacity: .65; }
+.settings-value, .settings-switch { margin-inline-start: auto; }
+.settings-value { color: var(--oled-muted); text-align: right; overflow-wrap: anywhere; }
+.settings-switch {
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  padding: 4px;
+  border-radius: var(--oled-pill);
+  background: rgba(255, 255, 255, .28);
+  transition: background-color 150ms ease-out;
+}
+.settings-switch::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--oled-text);
+  transition: transform 150ms ease-out, background-color 150ms ease-out;
+}
+[aria-checked="true"] > .settings-switch { background: var(--oled-accent); }
+[aria-checked="true"] > .settings-switch::before { transform: translateX(20px); background: var(--oled-bg); }
+@media (prefers-reduced-motion: reduce) {
+  .settings-switch, .settings-switch::before { transition: none; }
+}
 
 /* Static TV overlay: no focus, animation, network access or video layout changes. */
 .video-statistics { position: fixed; z-index: 2; top: 4%; right: 4%; width: 580px; max-width: 44vw; max-height: 76vh; overflow: hidden; padding: 22px 26px; background: var(--oled-video-shade); color: var(--oled-text); border: 1px solid var(--oled-border); border-radius: var(--oled-radius); pointer-events: none; }

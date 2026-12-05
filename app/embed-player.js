@@ -1,7 +1,7 @@
 /* Controles do documento pai. O estado de mídia do iframe permanece privado. */
 (function (root) {
   'use strict';
-  root.createKickPlayer = function (onExit) {
+  root.createKickPlayer = function (onExit, loading) {
     var container = document.getElementById('player-container');
     var notice = document.getElementById('embed-notice');
     var controls = document.getElementById('player-controls');
@@ -9,7 +9,6 @@
     var qualityButton = document.getElementById('quality-button');
     var reloadButton = document.getElementById('reload-button');
     var closeQuality = document.getElementById('close-quality');
-    var buttons = [qualityButton, reloadButton];
     var settings = document.getElementById('player-settings-panel');
     var settingsButton = document.getElementById('player-settings');
     var closeSettingsButton = document.getElementById('player-close-settings');
@@ -114,6 +113,7 @@
     function loadFrame(reason) {
       destroyFrame();
       hideNotice();
+      if (reason !== 'channel_open') loading.start();
       var started = Date.now();
       var current = document.createElement('iframe');
       frame = current;
@@ -126,6 +126,7 @@
         if (!active || frame !== current || pendingFailure) return;
         cancel('load');
         hideNotice();
+        loading.finish();
         // Não zera o orçamento: load não comprova recuperação da reprodução.
         log('iframe_load; status da live e reprodução desconhecidos', { navigation_ms: Date.now() - started });
         if (controls.hidden) document.body.focus();
@@ -133,12 +134,13 @@
       current.onerror = function () {
         if (!active || frame !== current || pendingFailure) return;
         cancel('load');
+        loading.cancel();
         pendingFailure = true;
         log('iframe_error', { network_offline_hint: offline, media_error: 'unavailable' });
         scheduleRetry();
       };
-      notify('Abrindo o player da Kick…');
       later('load', function () {
+        loading.cancel();
         log('navigation_timeout; media_state_unknown');
         // Timeout de navegação não prova falha de mídia; não reinicia uma live possivelmente saudável.
         notify('A abertura do player não foi confirmada. Use OK para acessar Recarregar transmissão.');
@@ -151,6 +153,7 @@
     function onOffline() {
       offline = true;
       cancel('retry');
+      loading.cancel();
       log('network_offline_hint');
       notify('A rede parece indisponível. A transmissão poderá ser interrompida.');
       // Mantém o frame: pode haver vídeo em buffer e recuperação interna do embed.
@@ -215,7 +218,7 @@
         else { close(); onExit(); }
         return true;
       }
-      var targets = !settings.hidden ? buttons.concat([closeSettingsButton]) : [settingsButton];
+      var targets = settings.hidden ? [settingsButton] : Array.from(settings.querySelectorAll('button:not(:disabled):not([hidden])'));
       if (code === 13 || event.key === 'Enter') {
         event.preventDefault();
         if (controls.hidden) showControls();
