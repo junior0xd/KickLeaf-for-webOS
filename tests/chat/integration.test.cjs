@@ -18,7 +18,11 @@ async function setup({streamInfo = {}, width = 1920, height = 1080} = {}){
  for(const name of ['chat-ui.js','chat-settings.js','joint-telemetry.js','channel.js','native-api.js','hls-manifest.js','kick-http.js','kick-languages.js','kick-language.js','discovery-api.js','discovery-manager.js','discovery-preferences.js','direct-api.js','video-stats.js','video-stats-panel.js','stream-info.js','event-home.js','discovery-home.js','discovery-navigation.js','stream-loading.js','embed-player.js','native-hls.js'])await page.addScriptTag({path:path.join(BASE,'app',name)});
  return {page,outbound};
 }
-async function watch(page,channel='yoda'){await page.fill('#channel',channel);await page.click('#watch');await page.waitForSelector('video');await page.waitForFunction(()=>!document.getElementById('notice').hidden===false);}
+async function watch(page, channel = 'yoda') {
+ await page.fill('#channel', channel);
+ await page.click('#watch');
+ await page.waitForFunction(() => KickNativeDiagnostics.snapshot()?.state === 'playing');
+}
 async function enable(page){await page.evaluate(()=>{if(!KickChatUI.visible())document.getElementById('native-theater').click();});await page.waitForFunction(()=>KickChatUI.snapshot().state==='Connected');}
 async function emit(page,n){await page.evaluate(n=>{for(let i=0;i<n;i++)fixture.emit('samples',Array.from({length:5},(_,j)=>({user:'SYNTHETIC_AUTHOR',text:'<img src=x onerror=evil()> fixture '+i+'_'+j,timestamp:'2026-11-12T00:00:00Z'})));},n);await page.waitForFunction(()=>fixture.delivery.queue.length===0&&KickChatUI.snapshot().queue===0);}
 const starts=page=>page.evaluate(()=>fixture.calls.filter(c=>c.method==='start').length);

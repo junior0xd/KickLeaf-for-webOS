@@ -2,6 +2,14 @@
 
 Os resultados abaixo pertencem às versões, aos dispositivos e aos cenários descritos. Os [relatórios experimentais sanitizados](experiments/reports/README.md) guardam os hashes dos originais e incluem resultados negativos. Os pacotes experimentais 0.3.x citados nesses relatórios têm identidades próprias. Os documentos completos anteriores à consolidação permanecem disponíveis na árvore da tag `v0.2.8`.
 
+## v0.4.1
+
+- Corrige o teste de integração que verificava as informações da transmissão antes de o vídeo começar a tocar.
+
+### Release Notes
+
+- Fixed an intermittent release test failure by waiting for playback to begin before checking the stream information overlay.
+
 ## v0.4.0
 
 - Redesenha o menu da engrenagem e o seletor de qualidade com ícones monocromáticos e foco neutro. O toggle de estatísticas mantém o menu aberto e conserva o foco.
